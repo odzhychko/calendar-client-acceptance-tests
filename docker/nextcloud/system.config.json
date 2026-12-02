@@ -1,0 +1,14 @@
+{
+  "system": {
+    "trusted_domains": ["localhost", "*"],
+    "loglevel": 0,
+    "memcache.local": "\\OC\\Memcache\\APCu",
+    "memcache.distributed": "\\OC\\Memcache\\APCu",
+    "hashing_default_password": true,
+    "default_language": "en",
+    "force_language": "en",
+    "default_locale": "en_US",
+    "force_locale": "en_US",
+    "enforce_theme": "light"
+  }
+}

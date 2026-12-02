@@ -74,6 +74,8 @@ services:
       timeout: 5s
       retries: 60
       start_period: 120s
+      # Checked every second while starting, so that `--wait` returns soon after setup
+      start_interval: 1s
 
   # --- Tests -----------------------------------------------------------------
   # Official Playwright image; its version must match @playwright/test in package.json.
