@@ -52,7 +52,8 @@ Reports:
 - `story-report/README.md`: every test as a story: its steps with a screenshot each, and for failures
   the failing step, the error and the page at failure. Lists not-yet-automated cases too.
 - `playwright-report/`: Playwright's HTML report (`npx playwright show-report`)
-- `test-results/`: traces of failed tests (`npx playwright show-trace <trace.zip>`)
+- `test-results/`: traces of failed tests (`npx playwright show-trace <trace.zip>`); in CI only of
+  the retry, as recording traces slows every test down
 
 Tests document themselves through the `story` fixture: `story.step('Click "Edit" — the editor opens', ...)`
 runs a Playwright step and screenshots the page afterwards, so every step of a story has a picture.

@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { addDays, weeksBetween } from "../../support/dates.ts";
 import { EventEditor } from "./EventEditor.ts";
 import { EventPopover } from "./EventPopover.ts";
 
@@ -35,10 +36,46 @@ export class CalendarPage {
     }
   }
 
-  /** Open the given view at a date (YYYY-MM-DD) */
+  /**
+   * Open the given view at a date (YYYY-MM-DD).
+   *
+   * If the week view already shows another week, with no popover or editor open,
+   * this clicks "Previous week" or "Next week" as a user would: much faster than
+   * loading the app again. Otherwise it loads the page, which also reloads the
+   * events, e.g. when called for the week already shown.
+   */
   async goto(view: CalendarView, date: string): Promise<void> {
+    const shown = this.shownWeekView();
+    const weeks = shown ? weeksBetween(shown, date) : 0;
+    if (
+      view === "timeGridWeek" &&
+      shown &&
+      weeks !== 0 &&
+      Math.abs(weeks) <= 4
+    ) {
+      const button = this.page.getByRole("button", {
+        name: weeks > 0 ? "Next week" : "Previous week",
+      });
+      for (let week = 1; week <= Math.abs(weeks); week++) {
+        await button.click();
+        const day = addDays(shown, 7 * week * Math.sign(weeks));
+        await this.grid
+          .locator(`.fc-timegrid-col[data-date="${day}"]`)
+          .waitFor();
+      }
+      return;
+    }
     await this.page.goto(`/index.php/apps/calendar/${view}/${date}`);
     await this.grid.waitFor();
+  }
+
+  /** The date in the address while the week view is shown with nothing open, else undefined */
+  private shownWeekView(): string | undefined {
+    const match =
+      /\/apps\/calendar\/timeGridWeek\/(\d{4}-\d{2}-\d{2})\/?(?:[?#]|$)/.exec(
+        this.page.url(),
+      );
+    return match?.[1];
   }
 
   /** Press the browser's Back button */

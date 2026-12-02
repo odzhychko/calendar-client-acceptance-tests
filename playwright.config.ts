@@ -27,6 +27,9 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
+  // GitHub's runners have 4 CPUs, which Playwright would use only half of. The
+  // tests mostly wait for Nextcloud, so 4 workers still speed them up
+  workers: process.env.CI ? 4 : undefined,
   reporter: [
     ["list"],
     ["html", { open: "never" }],
@@ -39,7 +42,9 @@ export default defineConfig({
     // Not UTC: the calendar shows a banner asking to set the time zone manually for UTC.
     timezoneId: TIME_ZONE,
     locale: "en-US",
-    trace: "retain-on-failure",
+    // Recording a trace slows every test down by about 10%. CI retries failed tests
+    // once, so recording only the retry still gives each failure a trace
+    trace: process.env.CI ? "on-first-retry" : "retain-on-failure",
     screenshot: "only-on-failure",
   },
   projects: [

@@ -41,6 +41,22 @@ export function thisWeek(weekday: Weekday): string {
   return addDays(now, WEEKDAYS.indexOf(weekday) - todayIndex);
 }
 
+/**
+ * How many weeks (Sunday to Saturday) lie between the weeks of two dates (YYYY-MM-DD):
+ * 0 for the same week, 1 if the second date is in the week after the first, etc.
+ */
+export function weeksBetween(from: string, to: string): number {
+  const sunday = (date: string) => {
+    const day = new Date(`${date}T12:00:00Z`);
+    return addDays(date, -day.getUTCDay());
+  };
+  const days =
+    (Date.parse(`${sunday(to)}T12:00:00Z`) -
+      Date.parse(`${sunday(from)}T12:00:00Z`)) /
+    86_400_000;
+  return Math.round(days / 7);
+}
+
 /** e.g. "Wednesday, January 16, 2030", as the calendar writes dates in accessible names */
 export function longDate(date: string): string {
   return new Intl.DateTimeFormat("en-US", {
