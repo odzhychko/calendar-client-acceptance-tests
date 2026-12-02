@@ -167,13 +167,18 @@ export class EventPopover {
     if (mode === undefined) {
       await this.editButton.click();
     } else {
-      await this.editMenuButton.click();
-      await this.editModeOptions
-        .filter({ hasText: editModeLabels[mode] })
-        .click();
+      await this.chooseEditMode(mode);
     }
     await this.updateButton.waitFor();
     await waitForTitleFocus(this.title);
+  }
+
+  /** Choose an edit mode from the "Edit" menu, without waiting for editing to start */
+  async chooseEditMode(mode: EditMode): Promise<void> {
+    await this.editMenuButton.click();
+    await this.editModeOptions
+      .filter({ hasText: editModeLabels[mode] })
+      .click();
   }
 
   /** Set the start time (HH:MM, 24 hours); the end time keeps the duration */
@@ -238,6 +243,14 @@ export class EventPopover {
   async chooseDelete(scope?: EditMode): Promise<void> {
     const name = scope === undefined ? "Delete" : deleteLabels[scope];
     await this.actionsMenu.getByRole("menuitem", { name, exact: true }).click();
+  }
+
+  /** Duplicate through the actions menu: the popover then shows the new, unsaved copy */
+  async duplicate(): Promise<void> {
+    await this.actionsButton.click();
+    await this.actionsMenu
+      .getByRole("menuitem", { name: "Duplicate", exact: true })
+      .click();
   }
 
   /** While editing: click the page next to the popover */

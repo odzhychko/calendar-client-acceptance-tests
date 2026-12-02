@@ -37,12 +37,14 @@ and what was reported.
   BYDAY in `bugs/01`.
 - **"No repeat"** ([#3282]): turn a series into a single event in "entire series": no RRULE left;
   with a changed occurrence, "Remove modified occurrences?" should appear.
-- **Timed to all-day and back** ([#2587], [#4009]): the all-day checkbox used to be locked for
-  existing recurring events; in "entire series" date and time changes are now real changes.
+- **Timed to all-day and back** ([#2587], [#4009]): checked, the all-day checkbox is disabled in
+  "entire series" too: calendar-js does not allow changing all-day for a recurring event
+  (`canModifyAllDay`). Not new in the PR.
 - **Series whose first occurrence is an exception** ([#6470], [#9166]): e.g. the first occurrence
   was moved, or declined by an attendee. Open a later occurrence and choose "entire series": the
   editor should show the series (its title, date and time), not the exception, and saving changes
-  the series. [#9166] had to work around this case.
+  the series. [#9166] had to work around this case. Checked by hand: works (the editor shows the
+  series; saving renames the series and keeps the changed first occurrence). Not automated yet.
 - **Start and end in different time zones** ([#5897]): moving such a series was reported to
   overwrite DTEND's time zone with DTSTART's.
 - **Another calendar, then another time** ([#2964], [#4257]): after moving the series to another
@@ -62,8 +64,9 @@ and what was reported.
 - **First remaining occurrence after deleting the first** ([#6201], [#5602], [#8991]): delete Monday
   with "Delete this occurrence", then open Tuesday. Which modes does the menu offer? Tuesday is the
   first visible occurrence but not the series' start ([#8991]'s last comment: the old code treated
-  it as the first). "This and future" from Tuesday leaves the original series without occurrences,
-  which was reported to fail with "This recurrence rule does not generate any valid instances".
+  it as the first). Checked: Tuesday counts as the first occurrence ("this occurrence" and "entire
+  series" only), so "this and future", reported to fail with "This recurrence rule does not
+  generate any valid instances", cannot be chosen there. Not automated yet.
 - **Close the popover after saving** ([#8667]): after "Update this and all future", clicking outside
   the popover asked "Discard changes?" although everything was saved. Check after saving in each
   mode.
@@ -79,6 +82,10 @@ and what was reported.
 
 - **Leaving the editor other than with Back**: while editing, a mask covers the page, so the week
   arrows and other links cannot be clicked; check keyboard navigation and links from elsewhere.
+- **Other ways out of an edit** (`bugs/04`, `bugs/05`): the edit mode and "entire series" changes
+  stay behind when the editor is left without saving or discarding. Check more ways out: Back from
+  the full editor to the popover after "More details", the Duplicate shortcut, drag and drop after
+  Back.
 - **Auto-save where "this occurrence" is not allowed** ([#9166], review comment): before the PR,
   auto-save fell back to "this occurrence", so edits of the first occurrence, or of an attendee's
   occurrence, were dropped silently. Once leaving the editor saves again (07-02), check those two.
@@ -97,8 +104,8 @@ and what was reported.
 
 - **Organizer listed as attendee** ([#9331]): DAVx5 lists the organizer as an ATTENDEE too, and the
   calendar then shows the organizer the attendee view (a plain "Edit", entire series only). Seed
-  such an event over CalDAV: the organizer should get the edit mode menu. Probably also on main;
-  [#9331] fixes it.
+  such an event over CalDAV: the organizer should get the edit mode menu. Checked: the organizer
+  gets a plain "Edit". Probably also on main; [#9331] fixes it.
 - **Answer one occurrence** ([#9094], [#9330], [#6700], [#4368]): with this PR, an attendee answers
   the whole series from a normal occurrence (09-01); [#9330] adds answering a single occurrence.
   Test both once it is merged.
@@ -118,8 +125,9 @@ and what was reported.
 
 - **Change a reminder in each mode** ([#4862], [#6837], [#4262], [#2707], [#4792]): reminder changes
   on recurring events were reported lost again and again, most recently (Calendar 6.4.1) with "this
-  and all future" while "this occurrence" worked; [#2707] only from a past occurrence. Check all
-  three modes, from a past and from a future occurrence.
+  and all future" while "this occurrence" worked; [#2707] only from a past occurrence. Checked in
+  the full editor: adding a reminder, alone or with a title change, is saved in all three modes.
+  Not checked: changing or removing a reminder, and from a past occurrence.
 
 ### Drag and drop
 
@@ -136,9 +144,6 @@ and what was reported.
 ### General
 
 - A recurring event in a time zone other than the browser's.
-- **Popover after moving a single event**: by the code, after "Update" the popover closes when the
-  start changed (`finishEdit` looks the event up by its old start), but returns to view mode when
-  only the title changed; before the PR it always returned to view mode. Not checked in the app yet.
 - **Confidential series on a shared calendar** ([#5860], [#3888]): for a series shown only as "busy"
   when shared, a deleted occurrence stayed on the shared calendar, and a dragged one showed its
   details.
