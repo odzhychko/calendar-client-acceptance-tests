@@ -186,6 +186,24 @@ export class EventPopover {
     await this.actionsMenu.getByRole("menuitem", { name, exact: true }).click();
   }
 
+  /** While editing: click the page next to the popover */
+  async clickOutside(): Promise<void> {
+    // While editing, a mask covers the page around the popover
+    await this.page.locator(".modal-mask").click({ position: { x: 5, y: 5 } });
+  }
+
+  /** In the "Discard changes?" dialog: discard them */
+  async discardChanges(): Promise<void> {
+    await this.discardChangesDialog
+      .getByRole("button", { name: "Discard", exact: true })
+      .click();
+  }
+
+  /** Save with the keyboard shortcut Ctrl+Enter */
+  async saveWithShortcut(): Promise<void> {
+    await this.page.keyboard.press("Control+Enter");
+  }
+
   async close(): Promise<void> {
     await this.closeButton.click();
     await this.root.waitFor({ state: "hidden" });

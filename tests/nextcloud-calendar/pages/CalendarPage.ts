@@ -22,6 +22,11 @@ export class CalendarPage {
     await this.grid.waitFor();
   }
 
+  /** Press the browser's Back button */
+  async back(): Promise<void> {
+    await this.page.goBack();
+  }
+
   /**
    * An event (or occurrence) shown in the grid, by its exact title. Its
    * accessible name is "<title>, <long date> at <start> to <end>".

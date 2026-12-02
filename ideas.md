@@ -46,6 +46,17 @@ Beyond the PR's testing checklist (`tests/nextcloud-calendar/feat-edit-scope-bef
 - **Trash bin**: a deleted series shows up there and can be restored with its exceptions.
 - **06-05 variant in "this and future"**: delete while editing a split that was not saved yet.
 
+### Auto-save and shortcuts
+
+- **Other ways of leaving the editor**: the week arrows, "Today", another view, a link. They are
+  route changes like Back, so with the route guards not running (see the 07-02 story) edits are
+  probably lost there too.
+- **The full editor**: `EditFull` gets its route guards from the same mixin, so Back from the full
+  editor likely loses edits as well.
+- **Escape while editing**: "Discard changes?" like clicking outside (07-01).
+- **"Cancel" in "Discard changes?"**: the popover keeps editing, with the changes.
+- **Other shortcuts**: Ctrl+Delete deletes only non-recurring events; Ctrl+D duplicates.
+
 ### General
 
 - All-day recurring events in each edit mode.
