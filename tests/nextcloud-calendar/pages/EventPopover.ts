@@ -8,6 +8,21 @@ export const editModeLabels: Record<EditMode, string> = {
   series: "Edit entire series",
 };
 
+/** The hint above the title while editing, per edit mode */
+export const editModeHints: Record<EditMode, string> = {
+  occurrence: "Changes apply to this occurrence only",
+  future: "Changes apply to this and all future occurrences",
+  series:
+    "Changes apply to the entire series. Dates refer to the first occurrence.",
+};
+
+/** "16:00" → "4:00 PM", as the en-US time fields expect */
+function twelveHourTime(time: string): string {
+  const [hours = 0, minutes = 0] = time.split(":").map(Number);
+  const suffix = hours < 12 ? "AM" : "PM";
+  return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${suffix}`;
+}
+
 /** The simple editor popover that opens when clicking an event in the grid */
 export class EventPopover {
   readonly root: Locator;
@@ -17,7 +32,17 @@ export class EventPopover {
   readonly editMenuButton: Locator;
   /** The entries of the opened edit mode menu */
   readonly editModeOptions: Locator;
+  /** While editing: which occurrences the changes apply to */
+  readonly editModeHint: Locator;
   readonly title: Locator;
+  readonly startDate: Locator;
+  readonly startTime: Locator;
+  /** The location row: text in view mode */
+  readonly location: Locator;
+  /** The location field while editing */
+  readonly locationInput: Locator;
+  /** e.g. "Weekly on Wednesday 5 times" */
+  readonly recurrenceSummary: Locator;
   /** Shows the event's calendar; a menu of calendars while editing */
   readonly calendarPicker: Locator;
   /** Saves a new event */
@@ -27,10 +52,15 @@ export class EventPopover {
   readonly closeButton: Locator;
   /** The "…" menu with copy link, export, duplicate and delete */
   readonly actionsButton: Locator;
+  /** Asks before saving a recurrence that drops modified occurrences */
+  readonly removeModifiedOccurrencesDialog: Locator;
 
   constructor(readonly page: Page) {
     this.root = page.getByRole("dialog", { name: "Simple event editor" });
-    const edit = this.root.getByRole("button", { name: "Edit", exact: true });
+    // The recurrence's pencil is also called "Edit"
+    const edit = this.root
+      .locator(".event-popover__footer")
+      .getByRole("button", { name: "Edit", exact: true });
     this.editButton = edit.and(
       this.root.locator("button:not([aria-haspopup])"),
     );
@@ -41,7 +71,17 @@ export class EventPopover {
     this.editModeOptions = page
       .getByRole("menu", { name: "Edit" })
       .getByRole("menuitem");
+    this.editModeHint = this.root.locator(".event-popover__edit-mode");
     this.title = this.root.getByRole("textbox", { name: "Title" });
+    this.startDate = this.root.getByRole("textbox", { name: "Start date" });
+    this.startTime = this.root.getByRole("textbox", { name: "Start time" });
+    this.location = this.root.locator(".event-popover__location-row");
+    this.locationInput = this.location.getByRole("textbox", {
+      name: "Location",
+    });
+    this.recurrenceSummary = this.root.locator(
+      ".property-repeat__summary__content",
+    );
     this.calendarPicker = this.root
       .locator(".calendar-picker-header")
       .getByRole("button");
@@ -61,6 +101,41 @@ export class EventPopover {
       name: "Actions",
       exact: true,
     });
+    this.removeModifiedOccurrencesDialog = page.getByRole("dialog", {
+      name: "Remove modified occurrences?",
+    });
+  }
+
+  /** Start editing, choosing the edit mode from the menu when the event offers several */
+  async startEditing(mode?: EditMode): Promise<void> {
+    if (mode === undefined) {
+      await this.editButton.click();
+      return;
+    }
+    await this.editMenuButton.click();
+    await this.editModeOptions
+      .filter({ hasText: editModeLabels[mode] })
+      .click();
+  }
+
+  /** Set the start time (HH:MM, 24 hours); the end time keeps the duration */
+  async setStartTime(time: string): Promise<void> {
+    await this.startTime.fill(twelveHourTime(time));
+    await this.startTime.press("Enter");
+  }
+
+  /** Let the recurrence end after a number of occurrences */
+  async endRecurrenceAfter(occurrences: number): Promise<void> {
+    await this.root
+      .locator(".property-repeat")
+      .getByRole("button", { name: "Edit", exact: true })
+      .click();
+    const modal = this.page.getByRole("dialog", { name: "Repeat event" });
+    await modal
+      .getByRole("spinbutton", { name: "Occurrences" })
+      .fill(String(occurrences));
+    await modal.getByRole("button", { name: "Set repetition" }).click();
+    await modal.waitFor({ state: "hidden" });
   }
 
   /** Move the event to another calendar (while editing) */
@@ -80,17 +155,5 @@ export class EventPopover {
   async close(): Promise<void> {
     await this.closeButton.click();
     await this.root.waitFor({ state: "hidden" });
-  }
-
-  /** Start editing, choosing the edit mode from the menu when the event offers several */
-  async startEditing(mode?: EditMode): Promise<void> {
-    if (mode === undefined) {
-      await this.editButton.click();
-      return;
-    }
-    await this.editMenuButton.click();
-    await this.editModeOptions
-      .filter({ hasText: editModeLabels[mode] })
-      .click();
   }
 }

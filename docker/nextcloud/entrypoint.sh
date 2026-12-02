@@ -13,6 +13,14 @@ rm -f /tmp/setup-done
 
 occ() { su www-data -s /bin/sh -c "php occ $*"; }
 
+# Postgres may outlive this container (e.g. `docker compose up --force-recreate nextcloud`):
+# start from an empty database so every start is a fresh install
+php -r '
+$db = new PDO("pgsql:host=postgres;dbname=postgres", "nextcloud", "nextcloud");
+$db->exec("DROP DATABASE IF EXISTS nextcloud WITH (FORCE)");
+$db->exec("CREATE DATABASE nextcloud");
+'
+
 occ maintenance:install --admin-user=admin --admin-pass=admin \
 	--database=pgsql --database-host=postgres --database-name=nextcloud \
 	--database-user=nextcloud --database-pass=nextcloud
@@ -31,6 +39,9 @@ occ config:system:set force_language --value=en
 occ config:system:set default_locale --value=en_US
 occ config:system:set force_locale --value=en_US
 occ config:system:set enforce_theme --value=light
+
+# No example event in new users' calendars; tests create their own data
+occ config:app:set dav create_example_event --value=false --type=boolean
 
 cp /setup/apps.config.php config/apps.config.php
 chown www-data:www-data config/apps.config.php

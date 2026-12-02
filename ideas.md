@@ -1,0 +1,36 @@
+# Ideas for further tests
+
+Cases that came up while automating tests, to follow up later.
+
+## Nextcloud Calendar: feat/edit-scope-before-editing
+
+Beyond the PR's testing checklist (`tests/nextcloud-calendar/feat-edit-scope-before-editing/`).
+
+### Entire series
+
+- **Time change without exceptions.** 03-03 fails at the "Remove modified occurrences?" dialog
+  (a bug, see the 03-03 story), which hides whether the series itself moves correctly. A variant without
+  an exception would test "the whole series moves, past occurrences included" on its own.
+- **Exception created through the UI.** The PR's setup creates the exception with "Edit this
+  occurrence"; the tests seed it over CalDAV. Both trigger the 03-03 dialog (checked manually
+  during exploration); a test variant could lock that in.
+- **Exception that only changed its title** (same time): does it follow a series time change, or is
+  it reported as orphaned too?
+- **Date change in "entire series"** (e.g. move the series from Wednesday to Thursday): what happens
+  to exceptions and to the recurrence rule's weekday?
+- **Recurrence change that keeps all exceptions** (e.g. 5 → 10 occurrences): no
+  "Remove modified occurrences?" dialog.
+- **"Cancel" in "Remove modified occurrences?", then close the popover**: "Discard changes?" should
+  appear, and nothing is saved.
+- **Exception's own title after a series title change (03-06)**: currently not asserted; the PR
+  lists "passing series changes on to exceptions" as a follow-up. A test could document the
+  current behavior.
+- **"Entire series" opened from an exception shows the first occurrence's date** (like 03-02, but
+  starting from an exception).
+- **Move the series to another calendar starting from an exception.**
+
+### General
+
+- All-day recurring events in each edit mode.
+- A recurring event in a time zone other than the browser's.
+- 01-02 covers changing the title only; the checklist also mentions time and location.

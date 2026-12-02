@@ -22,9 +22,14 @@ export class CalendarPage {
     await this.grid.waitFor();
   }
 
-  /** An event (or occurrence) shown in the grid, by its title */
+  /**
+   * An event (or occurrence) shown in the grid, by its exact title. Its
+   * accessible name is "<title>, <long date> at <start> to <end>".
+   */
   event(title: string): Locator {
-    return this.grid.locator(".fc-event").filter({ hasText: title });
+    return this.grid.locator(
+      `.fc-event[aria-label^="${title.replace(/["\\]/g, "\\$&")}, "]`,
+    );
   }
 
   /**

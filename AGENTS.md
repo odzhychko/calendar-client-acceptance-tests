@@ -20,6 +20,7 @@ for how to run everything.
   the Actions cache (keyed on the calendar commit and `compose.yaml`)
 - `scripts/publish-results.ts`: publishes the last run's `story-report/` to `docs/runs/<date>/`
   and regenerates `docs/README.md`, the list of all runs
+- `ideas.md`: test cases to follow up later, per suite; add new ideas there while testing
 - `docs/`: published test runs, served by GitHub Pages from `main` (`/docs`); old runs are kept
   as an archive. Only the GitHub workflow commits here (it is gitignored locally); never commit
   or edit `docs/` by hand
@@ -78,6 +79,8 @@ Tests for a PR with a testing checklist in its description (the folder's `README
   `01-non-recurring-events.spec.ts`, describe `01 Non-recurring events`, test `01-02 <item text>`.
   The README carries the same numbers.
 - Items not automated yet are `todo("02-03 …")`, which registers a `test.fixme`.
+- A test that fails because of a bug in the PR stays failing (no `test.fail()`): its story is the
+  bug report.
 
 ## Environment facts and pitfalls
 
@@ -91,7 +94,12 @@ Tests for a PR with a testing checklist in its description (the folder's `README
 - **URLs need `index.php/`** (`/index.php/apps/calendar/…`, `/index.php/login`): pretty URLs would
   need the `.htaccess` rewrite block that `occ` cannot write to the read-only checkout.
 - **Postgres, not SQLite**: SQLite fails with "database is locked" when tests create users in parallel.
-- New users get an **example event** on first login.
+- Nextcloud's **example event** for new users is turned off in the entrypoint
+  (`dav` `create_example_event`).
+- The entrypoint **recreates the Postgres database** before installing, so recreating only the
+  `nextcloud` container also gives a fresh install.
+- Seeded events are stored in **Europe/Berlin with a VTIMEZONE**: the editor shows times in the
+  event's own time zone, so UTC events would show different times than the grid.
 - The browser runs in **Europe/Berlin**: with UTC the calendar shows a banner asking to set the
   time zone, which covers the screenshots. The **week view runs Sunday to Saturday** (en-US).
 - The Playwright image tag in `compose.yaml` must match `@playwright/test` in `package.json`.

@@ -1,6 +1,6 @@
 // Dates relative to the current week, so a manual tester can find a test's
-// events by opening the calendar's week view, and wall-clock times in the
-// browser's time zone (see playwright.config.ts).
+// events by opening the calendar's week view. Times are wall-clock times in
+// the browser's time zone (see playwright.config.ts).
 
 export const TIME_ZONE = "Europe/Berlin";
 
@@ -41,14 +41,6 @@ export function thisWeek(weekday: Weekday): string {
   return addDays(now, WEEKDAYS.indexOf(weekday) - todayIndex);
 }
 
-/** UTC instant (ISO 8601) of a wall-clock time (HH:MM) on a date in the browser's time zone */
-export function localTime(date: string, time: string): string {
-  const asIfUtc = new Date(`${date}T${time}:00Z`);
-  // The zone's offset at about that instant; exact except within DST switches
-  const offset = zoneOffsetMinutes(asIfUtc);
-  return new Date(asIfUtc.getTime() - offset * 60_000).toISOString();
-}
-
 /** e.g. "Wednesday, January 16, 2030", as the calendar writes dates in accessible names */
 export function longDate(date: string): string {
   return new Intl.DateTimeFormat("en-US", {
@@ -60,29 +52,17 @@ export function longDate(date: string): string {
   }).format(new Date(`${date}T12:00:00Z`));
 }
 
+/** e.g. "Jan 16, 2030", as the editor's date fields show dates */
+export function mediumDate(date: string): string {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "UTC",
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  }).format(new Date(`${date}T12:00:00Z`));
+}
+
 /** e.g. "20300116", as in iCalendar DATE-TIME values */
 export function icalDate(date: string): string {
   return date.replace(/-/g, "");
-}
-
-function zoneOffsetMinutes(at: Date): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: TIME_ZONE,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "numeric",
-    day: "numeric",
-    hour: "numeric",
-    minute: "numeric",
-  }).formatToParts(at);
-  const part = (type: Intl.DateTimeFormatPartTypes) =>
-    Number(parts.find((p) => p.type === type)?.value);
-  const wallClockAsUtc = Date.UTC(
-    part("year"),
-    part("month") - 1,
-    part("day"),
-    part("hour"),
-    part("minute"),
-  );
-  return (wallClockAsUtc - at.getTime()) / 60_000;
 }
