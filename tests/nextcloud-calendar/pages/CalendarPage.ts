@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { EventEditor } from "./EventEditor.ts";
 import { EventPopover } from "./EventPopover.ts";
 
 export type CalendarView =
@@ -14,6 +15,24 @@ export class CalendarPage {
 
   constructor(readonly page: Page) {
     this.grid = page.locator(".fc");
+  }
+
+  /**
+   * Turn the simple editor (the popover) on or off for the logged-in user, as
+   * Calendar settings → "Simple event editor" does. Applies from the next page load.
+   */
+  async setSimpleEditor(enabled: boolean): Promise<void> {
+    const response = await this.page.request.post(
+      "/index.php/apps/calendar/v1/config/skipPopover",
+      {
+        // Passes Nextcloud's CSRF check without a request token
+        headers: { "OCS-APIRequest": "true" },
+        data: { value: enabled ? "no" : "yes" },
+      },
+    );
+    if (!response.ok()) {
+      throw new Error(`Setting skipPopover failed: ${response.status()}`);
+    }
   }
 
   /** Open the given view at a date (YYYY-MM-DD) */
@@ -61,6 +80,35 @@ export class CalendarPage {
     const popover = new EventPopover(this.page);
     await popover.root.waitFor();
     return popover;
+  }
+
+  /**
+   * Open an occurrence in the full editor through its address, as a direct link does
+   *
+   * @param objectPath the event's CalDAV path
+   * @param occurrence the occurrence's start, in seconds since the epoch
+   */
+  async gotoFullEditor(
+    view: CalendarView,
+    date: string,
+    objectPath: string,
+    occurrence: number,
+  ): Promise<EventEditor> {
+    const objectId = Buffer.from(objectPath).toString("base64");
+    await this.page.goto(
+      `/index.php/apps/calendar/${view}/${date}/edit/full/${objectId}/${occurrence}`,
+    );
+    const editor = new EventEditor(this.page);
+    await editor.root.waitFor();
+    return editor;
+  }
+
+  /** With the simple editor turned off: click an event and return the full editor that opens */
+  async openEventInFullEditor(title: string): Promise<EventEditor> {
+    await this.event(title).click();
+    const editor = new EventEditor(this.page);
+    await editor.root.waitFor();
+    return editor;
   }
 
   /** Click an event in the grid and return the popover that opens for it */

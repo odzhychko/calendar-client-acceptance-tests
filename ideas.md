@@ -57,6 +57,17 @@ Beyond the PR's testing checklist (`tests/nextcloud-calendar/feat-edit-scope-bef
 - **"Cancel" in "Discard changes?"**: the popover keeps editing, with the changes.
 - **Other shortcuts**: Ctrl+Delete deletes only non-recurring events; Ctrl+D duplicates.
 
+### Full editor
+
+- **"Copy link" without an occurrence** (`/apps/calendar/object/<uid>`) redirects with the
+  occurrence `next`, which only the route guards resolve; with the guards not running (07-02) it
+  may show "Event does not exist". "Copy link" with an occurrence and the simple editor turned on
+  opens the popover, not the full editor.
+- **08-03 with "this occurrence" and "this and future"**, and saving from the full editor in each
+  mode.
+- **Delete from the full editor's actions menu**: the same scopes as the popover (06).
+- **Close the full editor with unsaved changes**: "Discard changes?".
+
 ### General
 
 - All-day recurring events in each edit mode.

@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { EventEditor } from "./EventEditor.ts";
 
 export type EditMode = "occurrence" | "future" | "series";
 
@@ -59,6 +60,8 @@ export class EventPopover {
   /** Saves an existing event */
   readonly updateButton: Locator;
   readonly closeButton: Locator;
+  /** Opens the full editor */
+  readonly moreDetailsButton: Locator;
   /** The "…" menu with copy link, export, duplicate and delete */
   readonly actionsButton: Locator;
   /** The opened actions menu */
@@ -115,6 +118,10 @@ export class EventPopover {
     });
     this.closeButton = this.root.getByRole("button", {
       name: "Close",
+      exact: true,
+    });
+    this.moreDetailsButton = this.root.getByRole("button", {
+      name: "More details",
       exact: true,
     });
     this.actionsButton = this.root.getByRole("button", {
@@ -202,6 +209,14 @@ export class EventPopover {
   /** Save with the keyboard shortcut Ctrl+Enter */
   async saveWithShortcut(): Promise<void> {
     await this.page.keyboard.press("Control+Enter");
+  }
+
+  /** Click "More details" and return the full editor that opens */
+  async moreDetails(): Promise<EventEditor> {
+    await this.moreDetailsButton.click();
+    const editor = new EventEditor(this.page);
+    await editor.root.waitFor();
+    return editor;
   }
 
   async close(): Promise<void> {

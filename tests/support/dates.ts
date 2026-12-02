@@ -66,3 +66,24 @@ export function mediumDate(date: string): string {
 export function icalDate(date: string): string {
   return date.replace(/-/g, "");
 }
+
+/**
+ * A wall-clock time (HH:MM) on a date in the browser's time zone, in seconds
+ * since the epoch, as the calendar's addresses identify occurrences
+ */
+export function unixTime(date: string, time: string): number {
+  const asUtc = Date.parse(`${date}T${time}:00Z`);
+  // e.g. "GMT+01:00"; just "GMT" for UTC itself
+  const offset =
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: TIME_ZONE,
+      timeZoneName: "longOffset",
+    })
+      .formatToParts(asUtc)
+      .find((part) => part.type === "timeZoneName")?.value ?? "GMT";
+  const [, sign = "+", hours = "0", minutes = "0"] =
+    /^GMT([+-])(\d{2}):(\d{2})$/.exec(offset) ?? [];
+  const offsetMinutes =
+    (sign === "-" ? -1 : 1) * (Number(hours) * 60 + Number(minutes));
+  return (asUtc - offsetMinutes * 60_000) / 1000;
+}

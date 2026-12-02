@@ -12,6 +12,11 @@ export class CalDavClient {
     return `/remote.php/dav/calendars/${encodeURIComponent(this.user.userId)}/${calendar}/`;
   }
 
+  /** The CalDAV path of an event stored with putEvent */
+  objectPath(uid: string, calendar = "personal"): string {
+    return this.objectUrl(uid, calendar);
+  }
+
   private objectUrl(uid: string, calendar: string): string {
     return `${this.calendarUrl(calendar)}${encodeURIComponent(uid)}.ics`;
   }
