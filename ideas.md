@@ -35,6 +35,17 @@ Beyond the PR's testing checklist (`tests/nextcloud-calendar/feat-edit-scope-bef
   five weekly occurrences, the editor shows "Weekly on Wednesday 3 times" ("entire series" shows
   "5 times"). Misleading; compare with the calendar's main branch and, if new, add a test.
 
+### Delete
+
+- **"Delete this and future" with later exceptions**: are exceptions after the cut removed too, or
+  left as orphans in the object?
+- **First occurrence's delete options**: like 02-02, only "this occurrence" and "entire series"
+  (delete follows the edit rules).
+- **Delete "this occurrence" on the last remaining occurrence**: does the object go away, or stay
+  with every occurrence excluded?
+- **Trash bin**: a deleted series shows up there and can be restored with its exceptions.
+- **06-05 variant in "this and future"**: delete while editing a split that was not saved yet.
+
 ### General
 
 - All-day recurring events in each edit mode.

@@ -16,6 +16,13 @@ export const editModeHints: Record<EditMode, string> = {
     "Changes apply to the entire series. Dates refer to the first occurrence.",
 };
 
+/** The delete entries of the actions menu, per scope; a non-recurring event has a plain "Delete" */
+export const deleteLabels: Record<EditMode, string> = {
+  occurrence: "Delete this occurrence",
+  future: "Delete this and future occurrences",
+  series: "Delete entire series",
+};
+
 /** "16:00" → "4:00 PM", as the en-US time fields expect */
 function twelveHourTime(time: string): string {
   const [hours = 0, minutes = 0] = time.split(":").map(Number);
@@ -54,10 +61,16 @@ export class EventPopover {
   readonly closeButton: Locator;
   /** The "…" menu with copy link, export, duplicate and delete */
   readonly actionsButton: Locator;
+  /** The opened actions menu */
+  readonly actionsMenu: Locator;
+  /** The entries of the opened actions menu */
+  readonly actionsMenuItems: Locator;
   /** The "Repeat event" dialog, opened with editRecurrenceButton */
   readonly recurrenceEditor: Locator;
   /** Asks before saving a recurrence that drops modified occurrences */
   readonly removeModifiedOccurrencesDialog: Locator;
+  /** Asks before closing the popover with unsaved changes */
+  readonly discardChangesDialog: Locator;
 
   constructor(readonly page: Page) {
     this.root = page.getByRole("dialog", { name: "Simple event editor" });
@@ -108,9 +121,15 @@ export class EventPopover {
       name: "Actions",
       exact: true,
     });
+    // The menu is rendered outside of the dialog
+    this.actionsMenu = page.getByRole("menu", { name: "Actions" });
+    this.actionsMenuItems = this.actionsMenu.getByRole("menuitem");
     this.recurrenceEditor = page.getByRole("dialog", { name: "Repeat event" });
     this.removeModifiedOccurrencesDialog = page.getByRole("dialog", {
       name: "Remove modified occurrences?",
+    });
+    this.discardChangesDialog = page.getByRole("dialog", {
+      name: "Discard changes?",
     });
   }
 
@@ -155,12 +174,16 @@ export class EventPopover {
     await this.page.getByRole("menuitem", { name, exact: true }).click();
   }
 
-  /** Delete a non-recurring event through the actions menu */
-  async delete(): Promise<void> {
+  /** Delete through the actions menu: a non-recurring event, or the given scope of a recurring one */
+  async delete(scope?: EditMode): Promise<void> {
     await this.actionsButton.click();
-    await this.page
-      .getByRole("menuitem", { name: "Delete", exact: true })
-      .click();
+    await this.chooseDelete(scope);
+  }
+
+  /** In the open actions menu: delete the event, or the given scope of a recurring one */
+  async chooseDelete(scope?: EditMode): Promise<void> {
+    const name = scope === undefined ? "Delete" : deleteLabels[scope];
+    await this.actionsMenu.getByRole("menuitem", { name, exact: true }).click();
   }
 
   async close(): Promise<void> {
