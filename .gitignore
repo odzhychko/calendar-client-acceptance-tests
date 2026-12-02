@@ -6,3 +6,5 @@ node_modules/
 /blob-report/
 /story-report/
 /compose.log
+# Published test runs: committed only by the GitHub workflow (git add --force)
+/docs/

@@ -8,6 +8,7 @@ import tseslint from "typescript-eslint";
 export default tseslint.config(
   {
     ignores: [
+      "docs/",
       "sut/",
       "node_modules/",
       "playwright-report/",

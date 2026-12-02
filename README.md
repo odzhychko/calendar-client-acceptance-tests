@@ -57,6 +57,23 @@ Reports:
 Tests document themselves through the `story` fixture: `story.step('Click "Edit" — the editor opens', ...)`
 runs a Playwright step and screenshots the page afterwards, so every step of a story has a picture.
 
+### Publishing results
+
+Test runs are published to GitHub Pages from the `docs/` folder on `main`
+(Settings → Pages → Deploy from a branch → `main`, `/docs`). Pages can serve a branch only from
+its root or `/docs`, hence the name.
+
+The GitHub workflow publishes every run on `main`, passed or failed: it copies `story-report/`
+to `docs/runs/<date>/`, regenerates `docs/README.md` and pushes the result. Do not commit `docs/`
+yourself; it is gitignored, and changes there do not trigger the workflow.
+
+`docs/README.md` (the site's start page) lists all published runs, newest first, with the tested
+refs and commits; every run stays in `docs/runs/` as an archive. GitHub Pages renders the
+markdown, and the same pages also read fine when browsing the repository on GitHub.
+Screenshots are JPEG to keep the repository small (about 2 MB per run with six tests).
+
+To preview locally: `npm run publish-results` after a test run, then look at `docs/README.md`.
+
 Linting: ESLint (`typescript-eslint` with type information, `eslint-plugin-playwright`) and
 Prettier with its default style:
 

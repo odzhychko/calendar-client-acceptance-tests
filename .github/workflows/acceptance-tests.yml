@@ -3,7 +3,10 @@ name: Acceptance tests
 on:
   push:
     branches: [main]
+    # Published test runs, committed by this workflow
+    paths-ignore: ["docs/**"]
   pull_request:
+    paths-ignore: ["docs/**"]
   workflow_dispatch:
 
 permissions:
@@ -29,8 +32,14 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      # Push the published run to docs/ on main
+      contents: write
     steps:
       - uses: actions/checkout@v5
+        with:
+          # Full history, to rebase the published run onto main before pushing
+          fetch-depth: 0
 
       - name: Use the runner's user for files written by containers
         run: |
@@ -66,3 +75,23 @@ jobs:
             test-results/
             compose.log
           if-no-files-found: ignore
+
+      # Publish the run (passed or failed) to docs/, served by GitHub Pages
+      - uses: actions/setup-node@v5
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+        with:
+          node-version: 24
+
+      - name: Publish the run to GitHub Pages
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+        run: |
+          npm run publish-results
+          run_id="$(ls docs/runs | sort | tail -1)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # docs/ is gitignored so that local runs are not committed by accident
+          git add --force docs
+          git commit -m "Publish test run ${run_id}"
+          # Another run may have published meanwhile
+          git pull --rebase origin main
+          git push origin HEAD:main

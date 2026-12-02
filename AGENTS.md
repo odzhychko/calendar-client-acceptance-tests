@@ -14,6 +14,11 @@ for how to run everything.
   and the `playwright` service (profile `test`) that runs the tests
 - `docker/nextcloud/`: `php:8.3-apache` image with the PHP extensions Nextcloud needs, and the
   entrypoint that installs and configures Nextcloud on every start
+- `scripts/publish-results.ts`: publishes the last run's `story-report/` to `docs/runs/<date>/`
+  and regenerates `docs/README.md`, the list of all runs
+- `docs/`: published test runs, served by GitHub Pages from `main` (`/docs`); old runs are kept
+  as an archive. Only the GitHub workflow commits here (it is gitignored locally); never commit
+  or edit `docs/` by hand
 - `tests/support/`: client-independent helpers: users and login, CalDAV, iCalendar, dates,
   the `Story` step helper and the story reporter
 - `tests/nextcloud-calendar/`: fixtures, page objects (`pages/`) and one folder per PR under test
@@ -27,6 +32,7 @@ for how to run everything.
 docker compose up -d --wait                    # build the calendar, start Nextcloud
 docker compose up -d --wait --build            # after changing docker/nextcloud/Dockerfile
 docker compose run --rm playwright [args]      # run tests, args go to `playwright test`
+npm run publish-results                        # local preview of publishing (CI publishes)
 npm run lint                                   # ESLint (no warnings allowed) + Prettier check
 npm run lint:fix
 npx tsc --noEmit

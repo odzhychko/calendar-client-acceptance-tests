@@ -30,10 +30,13 @@ export class Story {
 
   private async capture(title: string): Promise<void> {
     const name = `${STORY_ATTACHMENT_PREFIX}${String(++this.count).padStart(2, "0")}: ${title}`;
+    // JPEG: published runs are committed, so keep them small
     const body = await this.page.screenshot({
+      type: "jpeg",
+      quality: 80,
       animations: "disabled",
       caret: "hide",
     });
-    await this.testInfo.attach(name, { body, contentType: "image/png" });
+    await this.testInfo.attach(name, { body, contentType: "image/jpeg" });
   }
 }
