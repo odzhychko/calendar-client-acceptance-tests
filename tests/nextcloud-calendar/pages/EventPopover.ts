@@ -54,6 +54,8 @@ export class EventPopover {
   readonly closeButton: Locator;
   /** The "…" menu with copy link, export, duplicate and delete */
   readonly actionsButton: Locator;
+  /** The "Repeat event" dialog, opened with editRecurrenceButton */
+  readonly recurrenceEditor: Locator;
   /** Asks before saving a recurrence that drops modified occurrences */
   readonly removeModifiedOccurrencesDialog: Locator;
 
@@ -106,6 +108,7 @@ export class EventPopover {
       name: "Actions",
       exact: true,
     });
+    this.recurrenceEditor = page.getByRole("dialog", { name: "Repeat event" });
     this.removeModifiedOccurrencesDialog = page.getByRole("dialog", {
       name: "Remove modified occurrences?",
     });
@@ -132,12 +135,18 @@ export class EventPopover {
   /** Let the recurrence end after a number of occurrences */
   async endRecurrenceAfter(occurrences: number): Promise<void> {
     await this.editRecurrenceButton.click();
-    const modal = this.page.getByRole("dialog", { name: "Repeat event" });
-    await modal
+    await this.setOccurrences(occurrences);
+  }
+
+  /** In the open "Repeat event" dialog: end after a number of occurrences, and apply */
+  async setOccurrences(occurrences: number): Promise<void> {
+    await this.recurrenceEditor
       .getByRole("spinbutton", { name: "Occurrences" })
       .fill(String(occurrences));
-    await modal.getByRole("button", { name: "Set repetition" }).click();
-    await modal.waitFor({ state: "hidden" });
+    await this.recurrenceEditor
+      .getByRole("button", { name: "Set repetition" })
+      .click();
+    await this.recurrenceEditor.waitFor({ state: "hidden" });
   }
 
   /** Move the event to another calendar (while editing) */
