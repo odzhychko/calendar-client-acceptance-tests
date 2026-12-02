@@ -27,6 +27,10 @@ export interface EventData {
   rrule?: string;
   /** Changed occurrences of a recurring event */
   exceptions?: ExceptionData[];
+  /** Email address of the organizer who invited the attendees */
+  organizer?: string;
+  /** Email addresses of the invited attendees */
+  attendees?: string[];
   uid?: string;
 }
 
@@ -76,6 +80,14 @@ export function vevent(event: EventData): string {
   }
   const uid = event.uid ?? randomUUID();
   const dtstamp = `DTSTAMP:${utcNow()}`;
+  // An invitation: on the series and on each exception
+  const participants = [
+    ...(event.organizer ? [`ORGANIZER:mailto:${event.organizer}`] : []),
+    ...(event.attendees ?? []).map(
+      (email) =>
+        `ATTENDEE;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:${email}`,
+    ),
+  ];
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -88,6 +100,7 @@ export function vevent(event: EventData): string {
     localProperty("DTEND", event.date, event.to),
     `SUMMARY:${event.summary}`,
     ...(event.rrule ? [`RRULE:${event.rrule}`] : []),
+    ...participants,
     "END:VEVENT",
   ];
   for (const exception of event.exceptions ?? []) {
@@ -101,6 +114,7 @@ export function vevent(event: EventData): string {
       localProperty("DTSTART", date, exception.from),
       localProperty("DTEND", date, exception.to),
       `SUMMARY:${exception.summary ?? event.summary}`,
+      ...participants,
       "END:VEVENT",
     );
   }

@@ -68,6 +68,13 @@ Beyond the PR's testing checklist (`tests/nextcloud-calendar/feat-edit-scope-bef
 - **Delete from the full editor's actions menu**: the same scopes as the popover (06).
 - **Close the full editor with unsaved changes**: "Discard changes?".
 
+### Attendee view
+
+- **Responding in each mode**: accepting from an occurrence (entire series) should change the
+  attendee's PARTSTAT on the series; from an exception, only on the exception.
+- **Attendee of a non-recurring event**: a plain "Edit" without a hint.
+- **Attendee in the full editor**: no "Edit" menu either.
+
 ### General
 
 - All-day recurring events in each edit mode.

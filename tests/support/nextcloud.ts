@@ -38,6 +38,30 @@ export async function createRandomUser(
   return user;
 }
 
+/** Set a user's email address through the provisioning API */
+export async function setEmail(
+  request: APIRequestContext,
+  user: User,
+  email: string,
+): Promise<void> {
+  const response = await request.put(
+    `/ocs/v2.php/cloud/users/${encodeURIComponent(user.userId)}`,
+    {
+      headers: {
+        ...basicAuth(admin),
+        "OCS-APIRequest": "true",
+        Accept: "application/json",
+      },
+      form: { key: "email", value: email },
+    },
+  );
+  if (!response.ok()) {
+    throw new Error(
+      `Setting the email of ${user.userId} failed: ${response.status()} ${await response.text()}`,
+    );
+  }
+}
+
 /** Delete a user through the provisioning API */
 export async function deleteUser(
   request: APIRequestContext,
