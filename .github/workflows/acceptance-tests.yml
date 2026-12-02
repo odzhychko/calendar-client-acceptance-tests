@@ -137,7 +137,7 @@ jobs:
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
         run: |
           npm run publish-results
-          run_id="$(ls docs/runs | sort | tail -1)"
+          run_id="$(find docs/runs -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | tail -1)"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # docs/ is gitignored so that local runs are not committed by accident

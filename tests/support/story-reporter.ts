@@ -8,11 +8,22 @@ import type {
 } from "@playwright/test/reporter";
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { BUG_ANNOTATIONS, bugOf, type BugOrigin } from "./known-bug.ts";
 import {
+  describeSystem,
+  renderCounts,
   renderRunPage,
   renderStoryPage,
+  runName,
   type StoryPage,
 } from "./story-html.ts";
+import {
+  INTROS,
+  isBugGroup,
+  place,
+  rank,
+  type Placement,
+} from "./story-groups.ts";
 import { STORY_ATTACHMENT_PREFIX } from "./story.ts";
 
 interface Options {
@@ -23,8 +34,41 @@ interface Entry {
   test: TestCase;
   result: TestResult;
   folder: string;
+  placement: Placement;
+  bug?: { origin: BugOrigin; summary: string };
   /** For the HTML step viewer, written in onEnd once the order of all stories is known */
   story?: StoryPage;
+}
+
+/** A system under test, as playwright.config.ts passes it in the metadata */
+export interface SystemUnderTest {
+  name: string;
+  /** Branch or tag */
+  ref: string;
+  /** Checked-out commit, if known */
+  commit?: string;
+  /** Web address of the repository, e.g. https://github.com/nextcloud/calendar */
+  repository?: string;
+}
+
+/** Summary of a run, written to <outputFolder>/run.json for scripts/publish-results.ts */
+export interface RunSummary {
+  /** ISO 8601 start of the run */
+  date: string;
+  systems: SystemUnderTest[];
+  passed: number;
+  failed: number;
+  notAutomated: number;
+  /** In the order of the report */
+  tests: (Placement & {
+    title: string;
+    status: string;
+    bug?: { origin: BugOrigin; summary: string };
+    /** Story README relative to the output folder, if the test ran */
+    story?: string;
+    /** Story HTML page relative to the output folder, if the test ran */
+    page?: string;
+  })[];
 }
 
 const statusIcon: Record<string, string> = {
@@ -33,6 +77,7 @@ const statusIcon: Record<string, string> = {
   timedOut: "⏱️",
   skipped: "⏭️",
   interrupted: "⛔",
+  notAutomated: "⏭️",
 };
 
 function slug(text: string): string {
@@ -61,32 +106,12 @@ function failedStep(steps: TestStep[]): TestStep | undefined {
  * written twice, as markdown (story-report/<spec>/<test>/README.md, for reading in
  * an editor) and as an HTML step viewer with links to the previous and next story
  * (index.html next to it, for the browser and GitHub Pages). story-report/README.md
- * and story-report/index.html index all stories.
+ * and story-report/index.html index all stories, grouped as story-groups.ts says.
  */
-/** Summary of a run, written to <outputFolder>/run.json for scripts/publish-results.ts */
-export interface RunSummary {
-  /** ISO 8601 start of the run */
-  date: string;
-  /** Tested systems, e.g. { "Nextcloud Calendar": "feat/… (fa98bc6ddb62)" } */
-  systems: Record<string, string>;
-  passed: number;
-  failed: number;
-  notAutomated: number;
-  tests: {
-    group: string;
-    title: string;
-    status: string;
-    /** Story README relative to the output folder, if the test ran */
-    story?: string;
-    /** Story HTML page relative to the output folder, if the test ran */
-    page?: string;
-  }[];
-}
-
 export default class StoryReporter implements Reporter {
   private readonly outputFolder: string;
   private rootDir = "";
-  private metadata: Record<string, unknown> = {};
+  private systems: SystemUnderTest[] = [];
   private startTime = new Date();
   private readonly entries = new Map<string, Entry>();
 
@@ -96,25 +121,29 @@ export default class StoryReporter implements Reporter {
 
   onBegin(config: FullConfig, _suite: Suite): void {
     this.rootDir = config.rootDir;
-    this.metadata = config.metadata;
+    const systems: unknown = config.metadata.systems;
+    this.systems = Array.isArray(systems) ? (systems as SystemUnderTest[]) : [];
     this.startTime = new Date();
     rmSync(this.outputFolder, { recursive: true, force: true });
   }
 
   onTestEnd(test: TestCase, result: TestResult): void {
+    const spec = relative(this.rootDir, test.location.file);
+    const describe = test.titlePath().slice(3, -1).join(" › ");
+    const bug = bugOf(test.annotations);
+    const placement = place(spec, describe, bug);
     if (result.status === "skipped") {
-      this.entries.set(test.id, { test, result, folder: "" });
+      this.entries.set(test.id, { test, result, folder: "", placement, bug });
       return;
     }
-    const spec = relative(this.rootDir, test.location.file).replace(
-      /\.spec\.ts$/,
-      "",
+    const folder = join(
+      this.outputFolder,
+      spec.replace(/\.spec\.ts$/, ""),
+      slug(test.title),
     );
-    const folder = join(this.outputFolder, spec, slug(test.title));
     rmSync(folder, { recursive: true, force: true });
     mkdirSync(folder, { recursive: true });
 
-    const describe = test.titlePath().slice(3, -1).join(" › ");
     const indexLink = relative(folder, join(this.outputFolder, "README.md"));
     const lines = [
       `[← All stories](${indexLink})`,
@@ -126,14 +155,23 @@ export default class StoryReporter implements Reporter {
         (describe ? ` · ${describe}` : "") +
         (result.retry ? ` · retry ${result.retry}` : ""),
       "",
+      ...(bug
+        ? [`> **${BUG_ANNOTATIONS[bug.origin]}:** ${bug.summary}`, ""]
+        : []),
     ];
     const story: StoryPage = {
       title: test.title,
-      group: describe || relative(this.rootDir, test.location.file),
+      crumbs: [placement.block, placement.group, placement.subgroup].filter(
+        (crumb): crumb is string => !!crumb,
+      ),
       status: result.status,
       duration: `${(result.duration / 1000).toFixed(1)}s`,
       location: `${relative(process.cwd(), test.location.file)}:${test.location.line}`,
       retry: result.retry,
+      bug: bug && {
+        label: BUG_ANNOTATIONS[bug.origin],
+        summary: bug.summary,
+      },
       steps: [],
     };
 
@@ -195,7 +233,7 @@ export default class StoryReporter implements Reporter {
     }
 
     writeFileSync(join(folder, "README.md"), lines.join("\n"));
-    this.entries.set(test.id, { test, result, folder, story });
+    this.entries.set(test.id, { test, result, folder, placement, bug, story });
   }
 
   onEnd(): void {
@@ -216,7 +254,7 @@ export default class StoryReporter implements Reporter {
   }
 
   private writeHtml(summary: RunSummary): void {
-    const run = `Run ${summary.date.replace("T", " ").slice(0, 16)} UTC`;
+    const run = runName(summary);
     const pages = this.sortedEntries().filter(
       (entry): entry is Entry & { story: StoryPage } => !!entry.story,
     );
@@ -238,51 +276,47 @@ export default class StoryReporter implements Reporter {
     });
     writeFileSync(
       join(this.outputFolder, "index.html"),
-      renderRunPage({
-        run,
-        systems: summary.systems,
-        counts: renderCounts(summary),
-        tests: summary.tests.map((test) => ({ ...test, href: test.page })),
-      }),
+      renderRunPage(summary),
     );
   }
 
+  /** In the order of the report: by block and group, then by file and line */
   private sortedEntries(): Entry[] {
-    return [...this.entries.values()].sort(
-      (a, b) =>
+    const key = (entry: Entry) => rank(entry.placement);
+    return [...this.entries.values()].sort((a, b) => {
+      const [blockA, groupA] = key(a);
+      const [blockB, groupB] = key(b);
+      return (
+        blockA - blockB ||
+        groupA - groupB ||
         a.test.location.file.localeCompare(b.test.location.file) ||
-        a.test.location.line - b.test.location.line,
-    );
+        a.test.location.line - b.test.location.line
+      );
+    });
   }
 
   private summarize(): RunSummary {
-    const tests = this.sortedEntries().map(({ test, result, folder }) => ({
-      // The describe block, e.g. "01 Non-recurring events", or the file
-      group:
-        test.parent.title && test.parent.parent?.type === "file"
-          ? test.parent.title
-          : relative(this.rootDir, test.location.file),
-      title: test.title,
-      status: test.annotations.some((a) => a.type === "fixme")
-        ? "notAutomated"
-        : result.status,
-      story: folder
-        ? relative(this.outputFolder, join(folder, "README.md"))
-        : undefined,
-      page: folder
-        ? relative(this.outputFolder, join(folder, "index.html"))
-        : undefined,
-    }));
+    const tests = this.sortedEntries().map(
+      ({ test, result, folder, placement, bug }) => ({
+        ...placement,
+        title: test.title,
+        status: test.annotations.some((a) => a.type === "fixme")
+          ? "notAutomated"
+          : result.status,
+        bug,
+        story: folder
+          ? relative(this.outputFolder, join(folder, "README.md"))
+          : undefined,
+        page: folder
+          ? relative(this.outputFolder, join(folder, "index.html"))
+          : undefined,
+      }),
+    );
     const count = (predicate: (status: string) => boolean) =>
       tests.filter((t) => predicate(t.status)).length;
     return {
       date: this.startTime.toISOString(),
-      systems: Object.fromEntries(
-        Object.entries(this.metadata)
-          // Added by Playwright itself
-          .filter(([name]) => name !== "actualWorkers")
-          .map(([name, value]) => [name, String(value)]),
-      ),
+      systems: this.systems,
       passed: count((s) => s === "passed"),
       failed: count((s) => !["passed", "skipped", "notAutomated"].includes(s)),
       notAutomated: count((s) => s === "notAutomated"),
@@ -291,39 +325,54 @@ export default class StoryReporter implements Reporter {
   }
 }
 
-/** One line summary of a run, e.g. "✅ 6 passed · ❌ 0 failed · ⏭️ 32 not automated yet" */
-export function renderCounts(summary: RunSummary): string {
-  return (
-    `✅ ${summary.passed} passed · ❌ ${summary.failed} failed · ` +
-    `⏭️ ${summary.notAutomated} not automated yet`
-  );
-}
-
 function renderRun(summary: RunSummary): string {
   const lines = [
     "# Test stories",
     "",
-    `Run ${summary.date.replace("T", " ").slice(0, 16)} UTC`,
+    runName(summary),
     "",
-    ...Object.entries(summary.systems).map(
-      ([name, value]) => `- **${name}:** ${value}`,
+    ...summary.systems.map(
+      (system) => `- **${system.name}:** ${describeSystem(system)}`,
     ),
     "",
     renderCounts(summary),
   ];
-  let currentGroup = "";
+  // A heading, with the blank lines around it
+  const heading = (text: string, intro?: string) => {
+    if (lines.at(-1) !== "") lines.push("");
+    lines.push(text, "");
+    if (intro) lines.push(intro, "");
+  };
+  let [block, group, subgroup] = ["", "", ""];
   for (const test of summary.tests) {
-    if (test.group !== currentGroup) {
-      currentGroup = test.group;
-      lines.push("", `## ${test.group}`, "");
+    if (test.block !== block) {
+      block = test.block;
+      group = subgroup = "";
+      heading(`## ${block}`, INTROS[block]);
     }
-    const icon =
-      test.status === "notAutomated" ? "⏭️" : (statusIcon[test.status] ?? "");
+    if (test.group !== group) {
+      group = test.group;
+      subgroup = "";
+      heading(`### ${group}`, INTROS[group]);
+    }
+    if (test.subgroup && test.subgroup !== subgroup) {
+      subgroup = test.subgroup;
+      heading(`#### ${subgroup}`);
+    }
+    const icon = statusIcon[test.status] ?? "";
     lines.push(
       test.story
         ? `- ${icon} [${test.title}](${test.story})`
         : `- ${icon} ${test.title}${test.status === "notAutomated" ? " *(not automated yet)*" : ""}`,
     );
+    if (test.bug) {
+      // A bug group names the origin already
+      lines.push(
+        isBugGroup(test.group)
+          ? `  - ${test.bug.summary}`
+          : `  - *${BUG_ANNOTATIONS[test.bug.origin]}:* ${test.bug.summary}`,
+      );
+    }
   }
   return lines.join("\n");
 }

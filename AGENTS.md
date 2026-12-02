@@ -22,13 +22,15 @@ for how to run everything.
   built and pushed when missing) and skips the calendar build when the workflow restored it from
   the Actions cache (keyed on the calendar commit and `compose.yaml`)
 - `scripts/publish-results.ts`: publishes the last run's `story-report/` to `docs/runs/<date>/`
-  and regenerates `docs/README.md`, the list of all runs
+  (its index page linking back to the overview) and regenerates the overview of all runs,
+  `docs/index.html` (the site's start page) and `docs/README.md`
 - `ideas.md`: test cases to follow up later, per suite; add new ideas there while testing
 - `docs/`: published test runs, served by GitHub Pages from `main` (`/docs`); old runs are kept
   as an archive. Only the GitHub workflow commits here (it is gitignored locally); never commit
   or edit `docs/` by hand
 - `tests/support/`: client-independent helpers: users and login, CalDAV, iCalendar, dates,
-  the `Story` step helper and the story reporter
+  the `Story` step helper and the story reporter (`story-reporter.ts`, its HTML pages in
+  `story-html.ts`, how it groups tests in `story-groups.ts`), `knownBug()` (`known-bug.ts`)
 - `tests/nextcloud-calendar/`: fixtures, page objects (`pages/`) and one folder per PR under test
   - `feat-edit-scope-before-editing/`: its `README.md` is the PR description with the testing
     checklist numbered; subfolders `exploratory/`, `bugs/` and `ideas/` (see Test suites)
@@ -97,7 +99,15 @@ Tests for a PR with a testing checklist in its description (the folder's `README
 - `ideas/`: automated cases from `ideas.md`, one spec per section there (`01-entire-series.spec.ts`).
   Like checklist items, they assert the right behavior; once automated, a case leaves `ideas.md`.
 - A test that fails because of a bug in the PR stays failing (no `test.fail()`): its story is the
-  bug report.
+  bug report. Mark it with `knownBug(origin, summary)` as the test's details
+  (`test("…", knownBug("base", "…"), async (…) => …)`): `"branch"` if the PR probably introduced
+  the bug, `"base"` if main probably has it too, judged from the code. The summary says what
+  goes wrong, in one sentence.
+- The story report (`tests/support/story-groups.ts`) shows two blocks: **PR testing checklist**
+  (the numbered specs, by section) and **Beyond the checklist**: tests of known bugs grouped by
+  origin ("probably new in the branch", "probably also on main"), then `bugs/` without a known
+  bug, `ideas/` and `exploratory/`. Checklist tests with a known bug stay in the checklist and
+  show the bug under their title.
 
 ## Environment facts and pitfalls
 

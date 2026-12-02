@@ -49,8 +49,10 @@ docker compose run --rm playwright edit-mode --repeat-each 3
 
 Reports:
 
-- `story-report/README.md`: every test as a story: its steps with a screenshot each, and for failures
-  the failing step, the error and the page at failure. Lists not-yet-automated cases too.
+- `story-report/index.html`: every test as a story: its steps with a screenshot each, and for failures
+  the failing step, the error and the page at failure. Open a story and go through the steps and
+  stories with the arrow keys. Lists not-yet-automated cases too. The same stories as markdown, for
+  reading in an editor: `story-report/README.md`.
 - `playwright-report/`: Playwright's HTML report (`npx playwright show-report`)
 - `test-results/`: traces of failed tests (`npx playwright show-trace <trace.zip>`); in CI only of
   the retry, as recording traces slows every test down
@@ -65,15 +67,19 @@ Test runs are published to GitHub Pages from the `docs/` folder on `main`
 its root or `/docs`, hence the name.
 
 The GitHub workflow publishes every run on `main`, passed or failed: it copies `story-report/`
-to `docs/runs/<date>/`, regenerates `docs/README.md` and pushes the result. Do not commit `docs/`
+to `docs/runs/<date>/`, regenerates the overview and pushes the result. Do not commit `docs/`
 yourself; it is gitignored, and changes there do not trigger the workflow.
 
-`docs/README.md` (the site's start page) lists all published runs, newest first, with the tested
-refs and commits; every run stays in `docs/runs/` as an archive. GitHub Pages renders the
-markdown, and the same pages also read fine when browsing the repository on GitHub.
-Screenshots are JPEG to keep the repository small (about 2 MB per run with six tests).
+`docs/index.html` (the site's start page) shows the latest run and lists all published runs,
+newest first, with the tested refs and commits; each run's page links back to it. Every run stays
+in `docs/runs/` as an archive. `docs/README.md` lists the same runs for browsing the repository
+on GitHub. Screenshots are JPEG to keep the repository small.
 
-To preview locally: `npm run publish-results` after a test run, then look at `docs/README.md`.
+A run's page groups the tests in two blocks: the PR's testing checklist, and the tests beyond it,
+where tests of known bugs are grouped by where the bug probably comes from (the branch, or main
+too). Tests declare a known bug with `knownBug()` from `tests/support/known-bug.ts`.
+
+To preview locally: `npm run publish-results` after a test run, then open `docs/index.html`.
 
 Linting: ESLint (`typescript-eslint` with type information, `eslint-plugin-playwright`) and
 Prettier with its default style:

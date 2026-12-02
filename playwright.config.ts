@@ -1,9 +1,10 @@
 import { defineConfig, devices } from "@playwright/test";
 import { existsSync, readFileSync } from "node:fs";
 import { TIME_ZONE } from "./tests/support/dates.ts";
+import type { SystemUnderTest } from "./tests/support/story-reporter.ts";
 
-/** Ref (from .env) and checked-out commit of each system under test, for the reports */
-function systemsUnderTest(): Record<string, string> {
+/** The systems under test as the reports show them: repository and ref from .env, checked-out commit */
+function systemsUnderTest(): SystemUnderTest[] {
   const env = Object.fromEntries(
     readFileSync(".env", "utf8")
       .split("\n")
@@ -11,19 +12,45 @@ function systemsUnderTest(): Record<string, string> {
       .filter((match) => match !== null)
       .map((match) => [match[1], match[2]]),
   );
-  const head = (path: string) =>
-    existsSync(`${path}/.git/HEAD`)
-      ? readFileSync(`${path}/.git/HEAD`, "utf8").trim().slice(0, 12)
-      : "not checked out";
-  return {
-    "Nextcloud server": `${env.NEXTCLOUD_SERVER_REF} (${head("sut/servers/nextcloud")})`,
-    "Nextcloud Calendar": `${env.NEXTCLOUD_CALENDAR_REF} (${head("sut/clients/nextcloud-calendar")})`,
-  };
+  const system = (name: string, prefix: string, path: string) => ({
+    name,
+    ref: env[`${prefix}_REF`] ?? "",
+    commit: headCommit(path),
+    repository: env[`${prefix}_REPO`]?.replace(/\.git$/, ""),
+  });
+  return [
+    system(
+      "Nextcloud Calendar",
+      "NEXTCLOUD_CALENDAR",
+      "sut/clients/nextcloud-calendar",
+    ),
+    system("Nextcloud server", "NEXTCLOUD_SERVER", "sut/servers/nextcloud"),
+  ];
+}
+
+/** The commit checked out in a clone, without running git (not installed in the Playwright image) */
+function headCommit(path: string): string | undefined {
+  const git = `${path}/.git`;
+  if (!existsSync(`${git}/HEAD`)) return undefined;
+  const head = readFileSync(`${git}/HEAD`, "utf8").trim();
+  const ref = /^ref: (.*)$/.exec(head)?.[1];
+  if (!ref) return head;
+  if (existsSync(`${git}/${ref}`)) {
+    return readFileSync(`${git}/${ref}`, "utf8").trim();
+  }
+  // Refs of a fresh clone are packed: "<commit> <ref>" lines
+  const packed = existsSync(`${git}/packed-refs`)
+    ? readFileSync(`${git}/packed-refs`, "utf8")
+    : "";
+  return packed
+    .split("\n")
+    .map((line) => line.split(" "))
+    .find(([, name]) => name === ref)?.[0];
 }
 
 export default defineConfig({
   testDir: "./tests",
-  metadata: systemsUnderTest(),
+  metadata: { systems: systemsUnderTest() },
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
