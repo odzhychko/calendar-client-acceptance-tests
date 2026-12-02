@@ -2,10 +2,11 @@
 
 Each run shows every test as a story: its steps with screenshots, and for failures the error.
 
-Latest run: [2026-12-02 21:38 UTC](runs/2026-12-02T21-38-43Z/index.html)
+Latest run: [2026-12-02 21:58 UTC](runs/2026-12-02T21-58-54Z/index.html)
 
 | Run | Tested | ✅ Passed | ❌ Failed | ⏭️ Not automated |
 | --- | --- | --- | --- | --- |
+| [2026-12-02 21:58 UTC](runs/2026-12-02T21-58-54Z/index.html) | Nextcloud server: v35.0.3 (7764ef4927e5)<br>Nextcloud Calendar: feat/edit-scope-before-editing (ref: refs/he) | 34 | 4 | 0 |
 | [2026-12-02 21:38 UTC](runs/2026-12-02T21-38-43Z/index.html) | Nextcloud server: v35.0.3 (7764ef4927e5)<br>Nextcloud Calendar: feat/edit-scope-before-editing (ref: refs/he) | 20 | 1 | 17 |
 | [2026-12-02 21:34 UTC](runs/2026-12-02T21-34-18Z/index.html) | Nextcloud server: v35.0.3 (7764ef4927e5)<br>Nextcloud Calendar: feat/edit-scope-before-editing (ref: refs/he) | 20 | 1 | 17 |
 | [2026-12-02 21:31 UTC](runs/2026-12-02T21-31-09Z/index.html) | Nextcloud server: v35.0.3 (7764ef4927e5)<br>Nextcloud Calendar: feat/edit-scope-before-editing (ref: refs/he) | 20 | 1 | 17 |
