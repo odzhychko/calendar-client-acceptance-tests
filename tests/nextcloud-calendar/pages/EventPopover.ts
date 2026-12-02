@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { mediumDate } from "../../support/dates.ts";
 import { EventEditor } from "./EventEditor.ts";
 
 export type EditMode = "occurrence" | "future" | "series";
@@ -23,6 +24,24 @@ export const deleteLabels: Record<EditMode, string> = {
   future: "Delete this and future occurrences",
   series: "Delete entire series",
 };
+
+/**
+ * After editing starts, an editable title takes the focus with a 100 ms delay.
+ * Wait for it, so that input meant for other fields does not end up in it.
+ */
+export async function waitForTitleFocus(title: Locator): Promise<void> {
+  if (!(await title.isVisible())) {
+    return;
+  }
+  await title.evaluate(
+    (input) =>
+      document.activeElement === input ||
+      new Promise((resolve) => {
+        input.addEventListener("focus", resolve, { once: true });
+        setTimeout(resolve, 2000);
+      }),
+  );
+}
 
 /** "16:00" → "4:00 PM", as the en-US time fields expect */
 function twelveHourTime(time: string): string {
@@ -144,18 +163,43 @@ export class EventPopover {
   async startEditing(mode?: EditMode): Promise<void> {
     if (mode === undefined) {
       await this.editButton.click();
-      return;
+    } else {
+      await this.editMenuButton.click();
+      await this.editModeOptions
+        .filter({ hasText: editModeLabels[mode] })
+        .click();
     }
-    await this.editMenuButton.click();
-    await this.editModeOptions
-      .filter({ hasText: editModeLabels[mode] })
-      .click();
+    await this.updateButton.waitFor();
+    await waitForTitleFocus(this.title);
   }
 
   /** Set the start time (HH:MM, 24 hours); the end time keeps the duration */
   async setStartTime(time: string): Promise<void> {
     await this.startTime.fill(twelveHourTime(time));
     await this.startTime.press("Enter");
+  }
+
+  /** Set the start date (YYYY-MM-DD); the end date keeps the duration */
+  async setStartDate(date: string): Promise<void> {
+    await this.startDate.fill(mediumDate(date));
+    await this.startDate.press("Enter");
+  }
+
+  /** Let the event repeat every day, week, month or year, on the start's weekday or date */
+  async repeatEvery(
+    frequency: "day" | "week" | "month" | "year",
+  ): Promise<void> {
+    await this.editRecurrenceButton.click();
+    await this.recurrenceEditor
+      .getByRole("combobox", { name: "Repeat frequency" })
+      .click();
+    await this.page
+      .getByRole("option", { name: frequency, exact: true })
+      .click();
+    await this.recurrenceEditor
+      .getByRole("button", { name: "Set repetition" })
+      .click();
+    await this.recurrenceEditor.waitFor({ state: "hidden" });
   }
 
   /** Let the recurrence end after a number of occurrences */

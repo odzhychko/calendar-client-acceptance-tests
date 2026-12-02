@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { icalDate, TIME_ZONE } from "./dates.ts";
+import { addDays, icalDate, TIME_ZONE } from "./dates.ts";
 
 /** An occurrence of a recurring event that was changed on its own */
 export interface ExceptionData {
@@ -15,14 +15,25 @@ export interface ExceptionData {
   summary?: string;
 }
 
-export interface EventData {
+export type EventData = EventBase &
+  (
+    | {
+        /** Start, HH:MM in the browser's time zone */
+        from: string;
+        /** End on the same day, HH:MM in the browser's time zone */
+        to: string;
+        allDay?: false;
+      }
+    | {
+        /** Lasts the whole day of `date`; no exceptions */
+        allDay: true;
+      }
+  );
+
+interface EventBase {
   summary: string;
   /** YYYY-MM-DD of the (first) occurrence */
   date: string;
-  /** Start, HH:MM in the browser's time zone */
-  from: string;
-  /** End on the same day, HH:MM in the browser's time zone */
-  to: string;
   /** RRULE value, e.g. 'FREQ=WEEKLY;COUNT=5' */
   rrule?: string;
   /** Changed occurrences of a recurring event */
@@ -96,14 +107,24 @@ export function vevent(event: EventData): string {
     "BEGIN:VEVENT",
     `UID:${uid}`,
     dtstamp,
-    localProperty("DTSTART", event.date, event.from),
-    localProperty("DTEND", event.date, event.to),
+    ...(event.allDay
+      ? [
+          `DTSTART;VALUE=DATE:${icalDate(event.date)}`,
+          `DTEND;VALUE=DATE:${icalDate(addDays(event.date, 1))}`,
+        ]
+      : [
+          localProperty("DTSTART", event.date, event.from),
+          localProperty("DTEND", event.date, event.to),
+        ]),
     `SUMMARY:${event.summary}`,
     ...(event.rrule ? [`RRULE:${event.rrule}`] : []),
     ...participants,
     "END:VEVENT",
   ];
   for (const exception of event.exceptions ?? []) {
+    if (event.allDay) {
+      throw new Error("Exceptions of all-day events are not supported");
+    }
     const date = exception.date ?? exception.occurrence;
     lines.push(
       "BEGIN:VEVENT",

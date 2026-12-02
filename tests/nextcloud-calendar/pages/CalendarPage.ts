@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { addDays, weeksBetween } from "../../support/dates.ts";
+import { addDays, longDate, weeksBetween } from "../../support/dates.ts";
 import { EventEditor } from "./EventEditor.ts";
 import { EventPopover } from "./EventPopover.ts";
 
@@ -84,12 +84,15 @@ export class CalendarPage {
   }
 
   /**
-   * An event (or occurrence) shown in the grid, by its exact title. Its
-   * accessible name is "<title>, <long date> at <start> to <end>".
+   * An event (or occurrence) shown in the grid, by its exact title, and by its
+   * date (YYYY-MM-DD) to pick one occurrence of a series. Its accessible name
+   * is "<title>, <long date> at <start> to <end>", or "<title>, All day: <long date>".
    */
-  event(title: string): Locator {
+  event(title: string, date?: string): Locator {
+    const quote = (text: string) => text.replace(/["\\]/g, "\\$&");
+    const onDate = date ? `[aria-label*=" ${quote(longDate(date))}"]` : "";
     return this.grid.locator(
-      `.fc-event[aria-label^="${title.replace(/["\\]/g, "\\$&")}, "]`,
+      `.fc-event[aria-label^="${quote(title)}, "]${onDate}`,
     );
   }
 
@@ -101,6 +104,62 @@ export class CalendarPage {
    * @param time HH:MM in the browser's time zone, on a half hour
    */
   async clickTimeSlot(date: string, time: string): Promise<EventPopover> {
+    const slot = await this.slotCenter(date, time);
+    await this.page.mouse.click(slot.x, slot.y);
+    const popover = new EventPopover(this.page);
+    await popover.root.waitFor();
+    return popover;
+  }
+
+  /**
+   * Drag an event (see event()) in a time grid view so that it starts at another date and time
+   *
+   * @param date YYYY-MM-DD, must be in the displayed range
+   * @param time HH:MM in the browser's time zone, on a half hour
+   */
+  async dragEvent(event: Locator, date: string, time: string): Promise<void> {
+    const box = await event.boundingBox();
+    if (!box) {
+      throw new Error(`${event.toString()} is not shown`);
+    }
+    // Grabbed in its first half hour, the event starts where that lands
+    const target = await this.slotCenter(date, time);
+    await this.drag(
+      { x: box.x + box.width / 2, y: box.y + 5 },
+      { x: target.x, y: target.y },
+    );
+  }
+
+  /**
+   * Drag the lower edge of an event (see event()) in a time grid view to change its end
+   *
+   * @param time new end, HH:MM in the browser's time zone, on a half hour
+   */
+  async resizeEvent(event: Locator, time: string): Promise<void> {
+    const box = await event.boundingBox();
+    if (!box) {
+      throw new Error(`${event.toString()} is not shown`);
+    }
+    // The end snaps to the end of the half hour the edge is dropped in
+    const [hours = 0, minutes = 0] = time.split(":").map(Number);
+    const before = hours * 60 + minutes - 30;
+    const lastSlot = `${String(Math.floor(before / 60)).padStart(2, "0")}:${String(before % 60).padStart(2, "0")}`;
+    const center = box.x + box.width / 2;
+    const target = await this.slotCenter(
+      await this.columnDateAt(center),
+      lastSlot,
+    );
+    await this.drag(
+      { x: center, y: box.y + box.height - 2 },
+      { x: center, y: target.y },
+    );
+  }
+
+  /** The middle of a half-hour slot in a time grid view */
+  private async slotCenter(
+    date: string,
+    time: string,
+  ): Promise<{ x: number; y: number }> {
     const column = await this.grid
       .locator(`.fc-timegrid-col[data-date="${date}"]`)
       .boundingBox();
@@ -110,13 +169,34 @@ export class CalendarPage {
     if (!column || !slot) {
       throw new Error(`No time slot ${date} ${time} in the displayed view`);
     }
-    await this.page.mouse.click(
-      column.x + column.width / 2,
-      slot.y + slot.height / 2,
-    );
-    const popover = new EventPopover(this.page);
-    await popover.root.waitFor();
-    return popover;
+    return {
+      x: column.x + column.width / 2,
+      y: slot.y + slot.height / 2,
+    };
+  }
+
+  /** The date of the time grid column at a horizontal position */
+  private async columnDateAt(x: number): Promise<string> {
+    for (const column of await this.grid.locator(".fc-timegrid-col").all()) {
+      const box = await column.boundingBox();
+      if (box && x >= box.x && x < box.x + box.width) {
+        return (await column.getAttribute("data-date")) ?? "";
+      }
+    }
+    throw new Error(`No time grid column at x=${x}`);
+  }
+
+  /** Press, move and release the mouse as a user drags */
+  private async drag(
+    from: { x: number; y: number },
+    to: { x: number; y: number },
+  ): Promise<void> {
+    await this.page.mouse.move(from.x, from.y);
+    await this.page.mouse.down();
+    // FullCalendar starts dragging only after the pointer moved a little
+    await this.page.mouse.move(from.x + 5, from.y + 10, { steps: 5 });
+    await this.page.mouse.move(to.x, to.y, { steps: 15 });
+    await this.page.mouse.up();
   }
 
   /**
@@ -140,17 +220,20 @@ export class CalendarPage {
     return editor;
   }
 
-  /** With the simple editor turned off: click an event and return the full editor that opens */
-  async openEventInFullEditor(title: string): Promise<EventEditor> {
-    await this.event(title).click();
+  /** With the simple editor turned off: click an event (on a date, see event()) and return the full editor that opens */
+  async openEventInFullEditor(
+    title: string,
+    date?: string,
+  ): Promise<EventEditor> {
+    await this.event(title, date).click();
     const editor = new EventEditor(this.page);
     await editor.root.waitFor();
     return editor;
   }
 
-  /** Click an event in the grid and return the popover that opens for it */
-  async openEvent(title: string): Promise<EventPopover> {
-    await this.event(title).click();
+  /** Click an event in the grid (on a date, see event()) and return the popover that opens for it */
+  async openEvent(title: string, date?: string): Promise<EventPopover> {
+    await this.event(title, date).click();
     const popover = new EventPopover(this.page);
     await popover.root.waitFor();
     return popover;

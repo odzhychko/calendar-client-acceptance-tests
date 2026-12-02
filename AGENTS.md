@@ -31,7 +31,7 @@ for how to run everything.
   the `Story` step helper and the story reporter
 - `tests/nextcloud-calendar/`: fixtures, page objects (`pages/`) and one folder per PR under test
   - `feat-edit-scope-before-editing/`: its `README.md` is the PR description with the testing
-    checklist numbered
+    checklist numbered; subfolders `exploratory/` and `bugs/` (see Test suites)
 
 ## Commands
 
@@ -57,6 +57,10 @@ Reports: `story-report/README.md` (start here; markdown, for reading in an edito
 - **Dates are in the current week** (`thisWeek("monday")`, `addDays()` from `tests/support/dates.ts`)
   so a manual tester can reproduce a test by opening the calendar's week view. Times are
   wall-clock times in the browser's time zone.
+- **Recurring events are daily by default**, e.g. Monday to Friday of the current week
+  (`rrule: "FREQ=DAILY;COUNT=5"`), so one screenshot of the week view shows the first, the
+  changed and the other occurrences. Use weekly events only where the weekday matters.
+  Pick one occurrence with its date: `calendar.event("Team sync", wednesday)`.
 - **Page objects** (`tests/nextcloud-calendar/pages/`) hold all locators and UI interactions;
   specs only call them. Prefer role-based locators.
 - **Every user-visible step is a `story.step(title, body)`**: a Playwright step followed by a
@@ -83,6 +87,13 @@ Tests for a PR with a testing checklist in its description (the folder's `README
   `01-non-recurring-events.spec.ts`, describe `01 Non-recurring events`, test `01-02 <item text>`.
   The README carries the same numbers.
 - Items not automated yet are `todo("02-03 …")`, which registers a `test.fixme`.
+- `exploratory/`: exploratory sessions, one spec per session (`01-drag-and-resize.spec.ts`), its
+  charter and findings in a comment at the top. Their stories show what was tried. They assert
+  only behavior that is right; where something is wrong, the step title says what happens and
+  the bug gets its own test in `bugs/`.
+- `bugs/`: one spec per bug found (`01-series-moved-to-another-weekday.spec.ts`), failing until
+  it is fixed. A comment at the top describes the bug, its cause in the code, and whether the PR
+  introduced it.
 - A test that fails because of a bug in the PR stays failing (no `test.fail()`): its story is the
   bug report.
 

@@ -1,5 +1,9 @@
 import type { Locator, Page } from "@playwright/test";
-import { type EditMode, editModeLabels } from "./EventPopover.ts";
+import {
+  type EditMode,
+  editModeLabels,
+  waitForTitleFocus,
+} from "./EventPopover.ts";
 
 /**
  * The full editor ("Detailed event editor"): opened with "More details" in the
@@ -44,5 +48,7 @@ export class EventEditor {
     await this.editModeOptions
       .filter({ hasText: editModeLabels[mode] })
       .click();
+    await this.updateButton.waitFor();
+    await waitForTitleFocus(this.title);
   }
 }
