@@ -38,6 +38,8 @@ interface EventBase {
   rrule?: string;
   /** Changed occurrences of a recurring event */
   exceptions?: ExceptionData[];
+  /** YYYY-MM-DD of occurrences deleted from a recurring event (EXDATE) */
+  deletedOccurrences?: string[];
   /** Email address of the organizer who invited the attendees */
   organizer?: string;
   /** Email addresses of the invited attendees */
@@ -118,6 +120,11 @@ export function vevent(event: EventData): string {
         ]),
     `SUMMARY:${event.summary}`,
     ...(event.rrule ? [`RRULE:${event.rrule}`] : []),
+    ...(event.deletedOccurrences ?? []).map((date) =>
+      event.allDay
+        ? `EXDATE;VALUE=DATE:${icalDate(date)}`
+        : localProperty("EXDATE", date, event.from),
+    ),
     ...participants,
     "END:VEVENT",
   ];

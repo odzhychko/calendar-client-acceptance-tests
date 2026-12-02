@@ -103,3 +103,14 @@ export function unixTime(date: string, time: string): number {
     (sign === "-" ? -1 : 1) * (Number(hours) * 60 + Number(minutes));
   return (asUtc - offsetMinutes * 60_000) / 1000;
 }
+
+/**
+ * A wall-clock time (HH:MM) on a date in the browser's time zone, as an
+ * iCalendar UTC value, e.g. "20300116T130000Z" (as in RRULE's UNTIL)
+ */
+export function icalUtc(date: string, time: string): string {
+  return new Date(unixTime(date, time) * 1000)
+    .toISOString()
+    .replace(/[-:]/g, "")
+    .replace(/\.\d{3}/, "");
+}
