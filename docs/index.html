@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calendar client acceptance tests</title>
+<style>
+*{box-sizing:border-box}
+html{color-scheme:light dark}
+body{margin:0;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1f2328;background:#fff}
+a{color:#0969da;text-decoration:none} a:hover{text-decoration:underline}
+img{display:block;max-width:100%;height:auto}
+.muted{color:#59636e} .sep{color:#8c959f}
+code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;background:#f6f8fa;padding:1px 5px;border-radius:4px}
+kbd{font:11px ui-monospace,monospace;border:1px solid #d1d9e0;border-bottom-width:2px;border-radius:4px;padding:0 4px;background:#f6f8fa;color:inherit}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:1px 8px;border-radius:999px}
+.badge.passed{background:#dafbe1;color:#1a7f37} .badge.failed{background:#ffebe9;color:#cf222e} .badge.notAutomated{background:#f6f8fa;color:#59636e}
+.num{color:#59636e;font-variant-numeric:tabular-nums} .out{color:#59636e}
+.bugnote,.note{color:#9a6700} .bugnote b,.note b{font-weight:600}
+@media (prefers-color-scheme:dark){
+ body{color:#e6edf3;background:#0d1117} a{color:#4493f8} .muted,.num,.out{color:#9198a1}
+ code,kbd{background:#151b23;border-color:#3d444d}
+ .badge.passed{background:#12261e;color:#3fb950} .badge.failed{background:#25171c;color:#f85149} .badge.notAutomated{background:#151b23;color:#9198a1}
+ .bugnote,.note{color:#d29922}
+}
+
+main{max-width:980px;margin:0 auto;padding:20px 24px 60px}
+nav.top{font-size:13px;margin-bottom:10px}
+h1{font-size:24px;margin:0 0 6px;font-weight:600} h1 .muted{font-weight:400}
+.lead{margin:0 0 14px;color:#59636e;max-width:760px}
+h2{font-size:19px;margin:32px 0 4px;padding-bottom:6px;border-bottom:1px solid #d1d9e0;display:flex;align-items:center;gap:12px}
+h3{font-size:15px;margin:22px 0 2px;display:flex;align-items:center;gap:10px}
+h4{font-size:13px;margin:12px 0 2px;color:#59636e;font-weight:600}
+.intro{margin:2px 0 8px;color:#59636e;font-size:13px}
+.systems{border-collapse:collapse;margin:6px 0 12px;font-size:13px}
+.systems th{text-align:left;font-weight:600;padding:2px 16px 2px 0;white-space:nowrap}
+.systems td{padding:2px 0}
+.totals{display:flex;align-items:center;gap:12px;margin:8px 0}
+.pills{display:inline-flex;gap:4px;font-size:12px;font-weight:600}
+.pills.big{font-size:14px}
+.pill{padding:1px 8px;border-radius:999px;background:#f6f8fa;color:#59636e;font-variant-numeric:tabular-nums}
+.pill.passed{background:#dafbe1;color:#1a7f37} .pill.failed{background:#ffebe9;color:#cf222e}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.btn{display:inline-flex;gap:8px;align-items:center;padding:5px 14px;border:1px solid #d1d9e0;border-radius:8px;color:inherit}
+.btn:hover{text-decoration:none;border-color:#0969da}
+.btn.primary{background:#0969da;border-color:#0969da;color:#fff} .btn.primary kbd{background:transparent;color:#fff;border-color:#ffffff80}
+.toc{border:1px solid #d1d9e0;border-radius:8px;padding:10px 16px;margin:8px 0 0;background:#f6f8fa}
+.toc ul{list-style:none;margin:0;padding:0} .toc ul ul{margin:2px 0 8px 14px}
+.toc li{padding:1px 0} .toc li>.pills{margin-left:8px;font-size:11px}
+ul.tests{list-style:none;margin:0;padding:0}
+ul.tests li{display:flex;gap:8px;padding:4px 8px;border-radius:6px;align-items:baseline}
+ul.tests li:hover{background:#f6f8fa}
+ul.tests a{color:inherit} ul.tests a:hover{color:#0969da;text-decoration:none}
+ul.tests .note{font-size:12px;margin-top:1px}
+.ic{flex:none;width:16px;text-align:center;font-weight:700}
+li.passed .ic{color:#1a7f37} li.failed .ic{color:#cf222e} li.notAutomated .ic,li.notAutomated{color:#8c959f}
+.card{border:1px solid #d1d9e0;border-radius:10px;padding:14px 18px;max-width:640px}
+.card .date{font-size:17px;font-weight:600}
+.card .actions{margin:10px 0 0}
+table.runs{border-collapse:collapse;width:100%;font-size:13px;margin-top:8px}
+table.runs th{text-align:left;font-weight:600;color:#59636e;border-bottom:1px solid #d1d9e0;padding:6px 10px}
+table.runs td{border-bottom:1px solid #d1d9e0;padding:8px 10px;vertical-align:top}
+table.runs td:first-child{white-space:nowrap}
+@media (prefers-color-scheme:dark){
+ h2,.toc,.card,.btn,table.runs th,table.runs td{border-color:#3d444d}
+ .lead,.intro,h4,table.runs th{color:#9198a1}
+ .toc{background:#010409} ul.tests li:hover{background:#151b23}
+ .pill{background:#151b23;color:#9198a1} .pill.passed{background:#12261e;color:#3fb950} .pill.failed{background:#25171c;color:#f85149}
+ li.passed .ic{color:#3fb950} li.failed .ic{color:#f85149}
+ .btn.primary{background:#1f6feb;border-color:#1f6feb}
+}
+</style>
+</head>
+<body>
+<main><h1>Calendar client acceptance tests</h1><p class="lead">Acceptance tests of calendar clients against a real server, run on every change. Each run shows every test as a story: its steps with screenshots, and for a failure the error. Tests and how to run them: <a href="https://github.com/odzhychko/calendar-client-acceptance-tests">github.com/odzhychko/calendar-client-acceptance-tests</a>.</p><h2>Latest run</h2><div class="card"><a class="date" href="runs/2026-12-02T23-16-14Z/index.html">Run 2026-12-02 23:16 UTC</a><table class="systems"><tr><th>Nextcloud Calendar</th><td><a href="https://github.com/nextcloud/calendar/tree/feat/edit-scope-before-editing">feat/edit-scope-before-editing</a> <span class="sep">at</span> <a href="https://github.com/nextcloud/calendar/commit/fa98bc6ddb62504696b05423e84bc21b4be96fa3"><code>fa98bc6ddb62</code></a></td></tr><tr><th>Nextcloud server</th><td><a href="https://github.com/nextcloud/server/tree/v35.0.3">v35.0.3</a> <span class="sep">at</span> <a href="https://github.com/nextcloud/server/commit/7764ef4927e5f85071e495ce7602ccd247bb6b30"><code>7764ef4927e5</code></a></td></tr></table><div class="totals"><span class="pills"><span class="pill passed" title="59 passed">✓ 59</span><span class="pill failed" title="11 failed">✕ 11</span></span><span class="muted">70 tests</span></div><p class="actions"><a class="btn primary" href="runs/2026-12-02T23-16-14Z/index.html">Open the latest run <kbd>→</kbd></a></p></div><h2>All runs</h2><table class="runs"><thead><tr><th>Run</th><th>Tested</th><th>Results</th></tr></thead><tbody><tr><td><a href="runs/2026-12-02T23-16-14Z/index.html">2026-12-02 23:16 UTC</a></td><td><div><span class="muted">Nextcloud Calendar:</span> <a href="https://github.com/nextcloud/calendar/tree/feat/edit-scope-before-editing">feat/edit-scope-before-editing</a> <span class="sep">at</span> <a href="https://github.com/nextcloud/calendar/commit/fa98bc6ddb62504696b05423e84bc21b4be96fa3"><code>fa98bc6ddb62</code></a></div><div><span class="muted">Nextcloud server:</span> <a href="https://github.com/nextcloud/server/tree/v35.0.3">v35.0.3</a> <span class="sep">at</span> <a href="https://github.com/nextcloud/server/commit/7764ef4927e5f85071e495ce7602ccd247bb6b30"><code>7764ef4927e5</code></a></div></td><td><span class="pills"><span class="pill passed" title="59 passed">✓ 59</span><span class="pill failed" title="11 failed">✕ 11</span></span></td></tr></tbody></table></main>
+<script>document.addEventListener('keydown', ev => {
+  const a = document.querySelector('.card .btn');
+  if (ev.key === 'ArrowRight' && !ev.altKey && !ev.ctrlKey && !ev.metaKey && a) location.href = a.href;
+});</script>
+</body>
+</html>
