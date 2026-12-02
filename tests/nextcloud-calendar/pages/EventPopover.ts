@@ -43,6 +43,8 @@ export class EventPopover {
   readonly locationInput: Locator;
   /** e.g. "Weekly on Wednesday 5 times" */
   readonly recurrenceSummary: Locator;
+  /** Opens the "Repeat event" dialog; only there while the recurrence can be changed */
+  readonly editRecurrenceButton: Locator;
   /** Shows the event's calendar; a menu of calendars while editing */
   readonly calendarPicker: Locator;
   /** Saves a new event */
@@ -82,6 +84,9 @@ export class EventPopover {
     this.recurrenceSummary = this.root.locator(
       ".property-repeat__summary__content",
     );
+    this.editRecurrenceButton = this.root
+      .locator(".property-repeat")
+      .getByRole("button", { name: "Edit", exact: true });
     this.calendarPicker = this.root
       .locator(".calendar-picker-header")
       .getByRole("button");
@@ -126,10 +131,7 @@ export class EventPopover {
 
   /** Let the recurrence end after a number of occurrences */
   async endRecurrenceAfter(occurrences: number): Promise<void> {
-    await this.root
-      .locator(".property-repeat")
-      .getByRole("button", { name: "Edit", exact: true })
-      .click();
+    await this.editRecurrenceButton.click();
     const modal = this.page.getByRole("dialog", { name: "Repeat event" });
     await modal
       .getByRole("spinbutton", { name: "Occurrences" })

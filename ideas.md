@@ -29,6 +29,12 @@ Beyond the PR's testing checklist (`tests/nextcloud-calendar/feat-edit-scope-bef
   starting from an exception).
 - **Move the series to another calendar starting from an exception.**
 
+### This occurrence
+
+- **Recurrence summary counts from the opened occurrence.** In "this occurrence" on the third of
+  five weekly occurrences, the editor shows "Weekly on Wednesday 3 times" ("entire series" shows
+  "5 times"). Misleading; compare with the calendar's main branch and, if new, add a test.
+
 ### General
 
 - All-day recurring events in each edit mode.
