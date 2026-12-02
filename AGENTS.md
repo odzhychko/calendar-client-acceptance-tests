@@ -31,7 +31,7 @@ for how to run everything.
   the `Story` step helper and the story reporter
 - `tests/nextcloud-calendar/`: fixtures, page objects (`pages/`) and one folder per PR under test
   - `feat-edit-scope-before-editing/`: its `README.md` is the PR description with the testing
-    checklist numbered; subfolders `exploratory/` and `bugs/` (see Test suites)
+    checklist numbered; subfolders `exploratory/`, `bugs/` and `ideas/` (see Test suites)
 
 ## Commands
 
@@ -94,6 +94,8 @@ Tests for a PR with a testing checklist in its description (the folder's `README
 - `bugs/`: one spec per bug found (`01-series-moved-to-another-weekday.spec.ts`), failing until
   it is fixed. A comment at the top describes the bug, its cause in the code, and whether the PR
   introduced it.
+- `ideas/`: automated cases from `ideas.md`, one spec per section there (`01-entire-series.spec.ts`).
+  Like checklist items, they assert the right behavior; once automated, a case leaves `ideas.md`.
 - A test that fails because of a bug in the PR stays failing (no `test.fail()`): its story is the
   bug report.
 

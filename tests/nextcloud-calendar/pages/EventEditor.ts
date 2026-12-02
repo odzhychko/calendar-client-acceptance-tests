@@ -20,8 +20,13 @@ export class EventEditor {
   /** The title field; only there while editing */
   readonly title: Locator;
   readonly locationInput: Locator;
+  readonly startDate: Locator;
   /** Saves and closes the editor */
   readonly updateButton: Locator;
+  /** The "×" in the top right corner */
+  readonly closeButton: Locator;
+  /** Asks before closing the editor with unsaved changes */
+  readonly discardChangesDialog: Locator;
 
   constructor(readonly page: Page) {
     this.root = page.getByRole("dialog", { name: "Detailed event editor" });
@@ -36,9 +41,15 @@ export class EventEditor {
     this.editModeHint = this.root.locator(".app-full__edit-mode");
     this.title = this.root.getByRole("textbox", { name: "Title" });
     this.locationInput = this.root.getByRole("textbox", { name: "Location" });
+    this.startDate = this.root.getByRole("textbox", { name: "Start date" });
     this.updateButton = this.root.getByRole("button", {
       name: "Update",
       exact: true,
+    });
+    // The button has no accessible name
+    this.closeButton = page.locator(".calendar-edit-full__default-close");
+    this.discardChangesDialog = page.getByRole("dialog", {
+      name: "Discard changes?",
     });
   }
 
@@ -50,5 +61,12 @@ export class EventEditor {
       .click();
     await this.updateButton.waitFor();
     await waitForTitleFocus(this.title);
+  }
+
+  /** In the "Discard changes?" dialog: discard them */
+  async discardChanges(): Promise<void> {
+    await this.discardChangesDialog
+      .getByRole("button", { name: "Discard", exact: true })
+      .click();
   }
 }

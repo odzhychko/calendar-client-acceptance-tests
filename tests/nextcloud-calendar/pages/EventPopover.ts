@@ -93,6 +93,8 @@ export class EventPopover {
   readonly removeModifiedOccurrencesDialog: Locator;
   /** Asks before closing the popover with unsaved changes */
   readonly discardChangesDialog: Locator;
+  /** For attendees: "Accept", "Accept entire series" or "Accept this occurrence" */
+  readonly acceptButton: Locator;
 
   constructor(readonly page: Page) {
     this.root = page.getByRole("dialog", { name: "Simple event editor" });
@@ -157,6 +159,7 @@ export class EventPopover {
     this.discardChangesDialog = page.getByRole("dialog", {
       name: "Discard changes?",
     });
+    this.acceptButton = this.root.getByRole("button", { name: /^Accept/ });
   }
 
   /** Start editing, choosing the edit mode from the menu when the event offers several */
@@ -247,6 +250,13 @@ export class EventPopover {
   async discardChanges(): Promise<void> {
     await this.discardChangesDialog
       .getByRole("button", { name: "Discard", exact: true })
+      .click();
+  }
+
+  /** In the "Discard changes?" dialog: cancel, to keep editing */
+  async keepEditing(): Promise<void> {
+    await this.discardChangesDialog
+      .getByRole("button", { name: "Cancel", exact: true })
       .click();
   }
 

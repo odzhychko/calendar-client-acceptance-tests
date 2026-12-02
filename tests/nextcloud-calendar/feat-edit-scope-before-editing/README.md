@@ -6,7 +6,8 @@ one test per item; items not automated yet are `test.fixme`. Sections (`01`) and
 numbered in checklist order; spec files and test titles carry the same numbers.
 
 Beyond the checklist: [`exploratory/`](exploratory/) holds exploratory sessions (their stories show
-what was tried, their specs list the findings), [`bugs/`](bugs/) one failing test per bug found.
+what was tried, their specs list the findings), [`bugs/`](bugs/) one failing test per bug found,
+[`ideas/`](ideas/) automated cases from [`ideas.md`](../../../ideas.md).
 
 PR description:
 
