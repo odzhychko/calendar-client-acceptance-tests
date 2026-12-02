@@ -10,6 +10,10 @@ import { editModeHints } from "../pages/EventPopover.ts";
 
 // All events are in the current week; times are in the browser's time zone.
 
+// 03-03 fails because of a bug in the PR: changing the time in "entire series"
+// leaves changed occurrences at their old RECURRENCE-ID, so saving asks to
+// remove them. Cause: see bugs/02-series-moved-to-another-time.spec.ts.
+
 test.describe("03 Entire series", () => {
   test('03-01 Open a middle occurrence, choose "entire series", change a non-date property (e.g. location), save — the change applies to the whole series', async ({
     caldav,

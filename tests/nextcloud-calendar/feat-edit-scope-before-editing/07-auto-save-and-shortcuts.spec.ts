@@ -5,6 +5,13 @@ import { editModeHints } from "../pages/EventPopover.ts";
 
 // All events are in the current week; times are in the browser's time zone.
 
+// 07-02, 07-03 and 07-05 fail: nothing is saved when leaving the editor. The
+// guards that save (beforeRouteLeave and beforeRouteUpdate) are in
+// src/mixins/EditorMixin.js, but Vue Router reads guards only from the route
+// component's own options (extractComponentsGuards), not from its mixins. Not
+// new in the PR (main has the same mixin), but the PR's auto-save in the chosen
+// mode relies on these guards.
+
 test.describe("07 Auto-save and shortcuts", () => {
   test('07-01 Edit an occurrence in the popover (any mode), then click outside it — "Discard changes?" appears', async ({
     caldav,
