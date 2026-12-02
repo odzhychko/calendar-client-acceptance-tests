@@ -1,0 +1,8 @@
+sut/
+playwright-report/
+story-report/
+test-results/
+blob-report/
+package-lock.json
+# Copy of the upstream PR description
+tests/nextcloud-calendar/feat-edit-scope-before-editing/README.md

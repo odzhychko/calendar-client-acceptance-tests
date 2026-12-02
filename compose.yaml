@@ -1,0 +1,102 @@
+name: calendar-client-acceptance
+
+services:
+  # --- Nextcloud Calendar build (one-shot) -----------------------------------
+  nextcloud-calendar-composer:
+    image: composer:2
+    user: "${HOST_UID}:${HOST_GID}"
+    working_dir: /app
+    environment:
+      COMPOSER_HOME: /tmp/composer-home
+    volumes:
+      - ./sut/clients/nextcloud-calendar:/app
+    # --no-scripts: post-install only installs dev tooling via composer-bin
+    command: composer install --no-dev --no-scripts --no-interaction --no-progress
+
+  nextcloud-calendar-js:
+    image: node:24
+    user: "${HOST_UID}:${HOST_GID}"
+    working_dir: /app
+    environment:
+      npm_config_cache: /tmp/npm-cache
+    volumes:
+      - ./sut/clients/nextcloud-calendar:/app
+    command: sh -c "npm ci --no-audit --no-fund && npm run build"
+
+  # --- Nextcloud server ------------------------------------------------------
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: nextcloud
+      POSTGRES_USER: nextcloud
+      POSTGRES_PASSWORD: nextcloud
+    # Fresh state on every start, like the server's config and data
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nextcloud -d nextcloud"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  # PHP/Apache runtime (docker/nextcloud), running the server checkout in sut/
+  nextcloud:
+    build: ./docker/nextcloud
+    entrypoint: ["/setup/entrypoint.sh"]
+    environment:
+      NEXTCLOUD_APPS: calendar
+    ports:
+      - "${NEXTCLOUD_PORT}:80"
+    # Fresh state on every start
+    tmpfs:
+      - /var/www/html/config
+      - /var/www/html/data
+    volumes:
+      - ./docker/nextcloud:/setup:ro
+      - ./sut/servers/nextcloud:/var/www/html:ro
+      - ./sut/clients/nextcloud-calendar:/var/www/html/apps-writable/calendar:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nextcloud-calendar-composer:
+        condition: service_completed_successfully
+      nextcloud-calendar-js:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          'test -f /tmp/setup-done && curl -fsS http://localhost/status.php | grep -q ''"installed":true''',
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 120s
+
+  # --- Tests -----------------------------------------------------------------
+  # Official Playwright image; its version must match @playwright/test in package.json.
+  # Not started by `docker compose up`; run with `docker compose run --rm playwright [args]`.
+  playwright:
+    image: mcr.microsoft.com/playwright:v1.65.2-noble
+    profiles: [test]
+    user: "${HOST_UID}:${HOST_GID}"
+    working_dir: /work
+    ipc: host
+    init: true
+    environment:
+      HOME: /tmp
+      npm_config_cache: /tmp/npm-cache
+      NEXTCLOUD_URL: http://nextcloud
+      CI: ${CI:-}
+    volumes:
+      - .:/work
+    depends_on:
+      nextcloud:
+        condition: service_healthy
+    entrypoint:
+      [
+        "sh",
+        "-c",
+        'npm ci --no-audit --no-fund --silent && exec npx playwright test "$@"',
+        "--",
+      ]

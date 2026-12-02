@@ -1,0 +1,104 @@
+# AGENTS.md
+
+Acceptance tests for calendar clients. The first client is Nextcloud Calendar, tested
+against a Nextcloud server; other clients and servers may follow. See [README.md](README.md)
+for how to run everything.
+
+## Layout
+
+- `.env`: repositories and refs (branch or tag) of the systems under test, host port, `HOST_UID`/`HOST_GID`
+- `scripts/checkout.sh`: shallow-clones the systems under test into `sut/` (gitignored)
+  - `sut/servers/nextcloud`: nextcloud/server, with its `3rdparty` submodule
+  - `sut/clients/nextcloud-calendar`: nextcloud/calendar
+- `compose.yaml`: builds the calendar (composer + npm containers), runs Nextcloud and Postgres,
+  and the `playwright` service (profile `test`) that runs the tests
+- `docker/nextcloud/`: `php:8.3-apache` image with the PHP extensions Nextcloud needs, and the
+  entrypoint that installs and configures Nextcloud on every start
+- `tests/support/`: client-independent helpers: users and login, CalDAV, iCalendar, dates,
+  the `Story` step helper and the story reporter
+- `tests/nextcloud-calendar/`: fixtures, page objects (`pages/`) and one folder per PR under test
+  - `feat-edit-scope-before-editing/`: its `README.md` is the PR description with the testing
+    checklist numbered
+
+## Commands
+
+```sh
+./scripts/checkout.sh                          # clone/update sut/ from .env
+docker compose up -d --wait                    # build the calendar, start Nextcloud
+docker compose up -d --wait --build            # after changing docker/nextcloud/Dockerfile
+docker compose run --rm playwright [args]      # run tests, args go to `playwright test`
+npm run lint                                   # ESLint (no warnings allowed) + Prettier check
+npm run lint:fix
+npx tsc --noEmit
+```
+
+Tests only run in the Playwright container (browsers are not installed on the host).
+Reports: `story-report/README.md` (start here), `playwright-report/`, `test-results/`.
+
+## Writing tests
+
+- **Tests must read top to bottom without looking elsewhere.** Put each test's data inline
+  (`vevent({ summary, date, from, to, rrule })`); do not share event definitions between tests.
+- **Dates are in the current week** (`thisWeek("monday")`, `addDays()` from `tests/support/dates.ts`)
+  so a manual tester can reproduce a test by opening the calendar's week view. Times are
+  wall-clock times in the browser's time zone.
+- **Page objects** (`tests/nextcloud-calendar/pages/`) hold all locators and UI interactions;
+  specs only call them. Prefer role-based locators.
+- **Every user-visible step is a `story.step(title, body)`**: a Playwright step followed by a
+  screenshot. Phrase titles as what the user does or sees ('Click "Edit" — the editor opens directly').
+  Every step gets a screenshot; the story reporter turns them into `story-report/`.
+- **Seed data over CalDAV** (`caldav` fixture) rather than through the UI under test, unless
+  creating it is what the test is about.
+- **Verify results both in the UI and over CalDAV**: assert what the user sees (grid, popover) in
+  a story step, then check the stored data with the `caldav` fixture. Match events by SUMMARY
+  (`caldav.findEvents`), not by counting all events.
+- Each test gets a fresh user (`user` fixture, created and deleted through the provisioning API).
+- Explore unknown UI with a throwaway spec that logs `ariaSnapshot()` before writing page objects;
+  delete it afterwards.
+
+## Test suites
+
+How a suite is organized depends on what it tests; future suites may differ.
+
+### `tests/nextcloud-calendar/feat-edit-scope-before-editing/`
+
+Tests for a PR with a testing checklist in its description (the folder's `README.md`).
+
+- **One test per checklist item.** Sections and items are numbered in checklist order: spec files
+  `01-non-recurring-events.spec.ts`, describe `01 Non-recurring events`, test `01-02 <item text>`.
+  The README carries the same numbers.
+- Items not automated yet are `todo("02-03 …")`, which registers a `test.fixme`.
+
+## Environment facts and pitfalls
+
+- This repository uses **SHA-256 git objects**; the upstream repos are SHA-1 and cannot be
+  submodules. The clones in `sut/` are plain checkouts managed by `scripts/checkout.sh`
+  (also simpler to work with).
+- The server checkout is mounted **read-only**; `config/` and `data/` are tmpfs, so every
+  `docker compose up` is a fresh install. `checkout.sh` pre-creates mountpoints in the checkout
+  so Docker does not create them as root.
+- **URLs need `index.php/`** (`/index.php/apps/calendar/…`, `/index.php/login`): pretty URLs would
+  need the `.htaccess` rewrite block that `occ` cannot write to the read-only checkout.
+- **Postgres, not SQLite**: SQLite fails with "database is locked" when tests create users in parallel.
+- New users get an **example event** on first login.
+- The browser runs in **Europe/Berlin**: with UTC the calendar shows a banner asking to set the
+  time zone, which covers the screenshots. The **week view runs Sunday to Saturday** (en-US).
+- The Playwright image tag in `compose.yaml` must match `@playwright/test` in `package.json`.
+- In the popover, both "Edit" variants are buttons named "Edit"; the menu variant has
+  `aria-haspopup="menu"`. Menus render outside the dialog.
+- The host disk has run full before; Docker builds then fail with "No space left on device".
+
+## Code style
+
+Prettier defaults, ESLint with `typescript-eslint` (type-checked, `no-floating-promises`) and
+`eslint-plugin-playwright`. Run `npm run lint:fix` before committing.
+
+## Commits
+
+End commit messages with an `Assisted-by:` trailer naming the tool and model, e.g.
+
+```
+Assisted-by: Claude Code:claude-opus-5-5
+```
+
+Do not add `Co-Authored-By` lines for AI assistants.

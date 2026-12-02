@@ -1,0 +1,8 @@
+node_modules/
+# Systems under test are shallow clones managed by scripts/checkout.sh
+/sut/
+/test-results/
+/playwright-report/
+/blob-report/
+/story-report/
+/compose.log

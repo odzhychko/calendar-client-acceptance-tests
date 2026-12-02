@@ -1,1 +1,82 @@
 # calendar-client-acceptance-tests
+
+Acceptance tests for calendar clients. The servers they run against (currently Nextcloud) are
+part of the test setup and may vary.
+
+## Systems under test
+
+The systems under test are shallow clones in `sut/` (gitignored), configured in [.env](.env):
+
+| Path                             | Repository                | Ref                      |
+| -------------------------------- | ------------------------- | ------------------------ |
+| `sut/servers/nextcloud`          | `NEXTCLOUD_SERVER_REPO`   | `NEXTCLOUD_SERVER_REF`   |
+| `sut/clients/nextcloud-calendar` | `NEXTCLOUD_CALENDAR_REPO` | `NEXTCLOUD_CALENDAR_REF` |
+
+```sh
+# Shallow-clone / update everything configured in .env (refs may be branches or tags)
+./scripts/checkout.sh
+
+# Build the calendar (composer + npm, in containers) and start the server
+docker compose up -d --wait
+
+# Tear down (config and data are tmpfs, so every start is a fresh install)
+docker compose down
+```
+
+The server runs in a `php:8.3-apache` image with the extensions Nextcloud needs
+([docker/nextcloud/Dockerfile](docker/nextcloud/Dockerfile)), with the server checkout mounted
+read-only at `/var/www/html`. [docker/nextcloud/entrypoint.sh](docker/nextcloud/entrypoint.sh)
+installs it, applies the same configuration as
+[@nextcloud/e2e-test-server](https://github.com/nextcloud-libraries/nextcloud-e2e-test-server)
+and enables the calendar, which is mounted at `apps-writable/calendar`. After changing the
+Dockerfile, run `docker compose up -d --wait --build`.
+
+Nextcloud uses a Postgres service; config, data and database are all tmpfs.
+
+- Web UI / CalDAV: http://localhost:8080/index.php (`remote.php/dav`); URLs without `index.php` are not set up
+- Users: `admin` / `admin`, `test` / `test`
+
+## Tests
+
+Playwright tests run in the official Playwright image (its tag in [compose.yaml](compose.yaml) must match
+`@playwright/test` in [package.json](package.json)) against the compose stack:
+
+```sh
+docker compose up -d --wait               # the server must be running
+docker compose run --rm playwright        # all tests; extra arguments go to `playwright test`
+docker compose run --rm playwright edit-mode --repeat-each 3
+```
+
+Reports:
+
+- `story-report/README.md`: every test as a story: its steps with a screenshot each, and for failures
+  the failing step, the error and the page at failure. Lists not-yet-automated cases too.
+- `playwright-report/`: Playwright's HTML report (`npx playwright show-report`)
+- `test-results/`: traces of failed tests (`npx playwright show-trace <trace.zip>`)
+
+Tests document themselves through the `story` fixture: `story.step('Click "Edit" — the editor opens', ...)`
+runs a Playwright step and screenshots the page afterwards, so every step of a story has a picture.
+
+Linting: ESLint (`typescript-eslint` with type information, `eslint-plugin-playwright`) and
+Prettier with its default style:
+
+```sh
+npm run lint       # fails on any ESLint warning or unformatted file
+npm run lint:fix   # applies ESLint fixes and formats
+```
+
+Layout:
+
+- `tests/support/`: client-independent helpers: Nextcloud users and login, CalDAV, iCalendar builders,
+  the `Story` step helper and the story reporter
+- `tests/nextcloud-calendar/`: Nextcloud Calendar tests
+  - `fixtures.ts`: `user` (a fresh user per test), `caldav` (seed/check data without the UI),
+    `calendar` (the app, logged in as `user`)
+  - `pages/`: page objects; specs interact with the UI only through them
+  - `feat-edit-scope-before-editing/`: tests for that PR; its [README](tests/nextcloud-calendar/feat-edit-scope-before-editing/README.md)
+    holds the PR description with the testing checklist numbered (`01-02`), one numbered spec per
+    section, one test per item
+
+The clones are plain gitignored checkouts rather than submodules: they are simpler to work with
+(switching refs is a change to `.env`), and this repository uses SHA-256 objects, which cannot
+reference the SHA-1 upstream repositories as submodules anyway.
