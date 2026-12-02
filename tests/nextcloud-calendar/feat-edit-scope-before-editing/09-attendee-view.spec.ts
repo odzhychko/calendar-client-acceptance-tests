@@ -1,10 +1,10 @@
-import { addDays, thisWeek } from "../../support/dates.ts";
+import { thisWeek } from "../../support/dates.ts";
 import { vevent } from "../../support/ical.ts";
 import { setEmail } from "../../support/nextcloud.ts";
 import { expect, test } from "../fixtures.ts";
 import { editModeHints } from "../pages/EventPopover.ts";
 
-// All events are around the current week; times are in the browser's time zone.
+// All events are in the current week; times are in the browser's time zone.
 
 test.describe("09 Attendee view", () => {
   test('09-01 As an attendee of a recurring event, open a normal occurrence — a plain "Edit" button (entire series), no menu', async ({
@@ -17,26 +17,25 @@ test.describe("09 Attendee view", () => {
     // The client recognizes the user among the attendees by their email address
     const email = `${user.userId}@example.com`;
     await setEmail(request, user, email);
-    // An invitation from someone else: five Wednesdays, from two weeks ago to
-    // in two weeks
+    // An invitation from someone else: every day from Monday to Friday this week
     const wednesday = thisWeek("wednesday");
     await caldav.putEvent(
       vevent({
         summary: "Project review",
-        date: addDays(wednesday, -14),
+        date: thisWeek("monday"),
         from: "14:00",
         to: "15:00",
-        rrule: "FREQ=WEEKLY;COUNT=5",
+        rrule: "FREQ=DAILY;COUNT=5",
         organizer: "organizer@example.com",
         attendees: [email],
       }),
     );
 
     const popover = await story.step(
-      'Open "Project review" this Wednesday — a plain "Edit" button, no menu',
+      'Open Wednesday\'s "Project review" — a plain "Edit" button, no menu',
       async () => {
         await calendar.goto("timeGridWeek", wednesday);
-        const popover = await calendar.openEvent("Project review");
+        const popover = await calendar.openEvent("Project review", wednesday);
         await expect(popover.editButton).toBeVisible();
         await expect(popover.editMenuButton).toBeHidden();
         return popover;
@@ -62,16 +61,16 @@ test.describe("09 Attendee view", () => {
     // The client recognizes the user among the attendees by their email address
     const email = `${user.userId}@example.com`;
     await setEmail(request, user, email);
-    // An invitation from someone else: five Wednesdays, from two weeks ago to
-    // in two weeks; this Wednesday's occurrence is moved to 16:00 and renamed
+    // An invitation from someone else: every day from Monday to Friday this
+    // week; Wednesday's occurrence is moved to 16:00 and renamed
     const wednesday = thisWeek("wednesday");
     await caldav.putEvent(
       vevent({
         summary: "Project review",
-        date: addDays(wednesday, -14),
+        date: thisWeek("monday"),
         from: "14:00",
         to: "15:00",
-        rrule: "FREQ=WEEKLY;COUNT=5",
+        rrule: "FREQ=DAILY;COUNT=5",
         exceptions: [
           {
             occurrence: wednesday,
@@ -86,7 +85,7 @@ test.describe("09 Attendee view", () => {
     );
 
     const popover = await story.step(
-      'Open "Project review (moved)" this Wednesday — a plain "Edit" button, no menu',
+      'Open Wednesday\'s "Project review (moved)" — a plain "Edit" button, no menu',
       async () => {
         await calendar.goto("timeGridWeek", wednesday);
         const popover = await calendar.openEvent("Project review (moved)");

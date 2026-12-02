@@ -1,5 +1,4 @@
 import {
-  addDays,
   icalDate,
   mediumDate,
   thisWeek,
@@ -9,7 +8,7 @@ import { splitEvent, vevent } from "../../support/ical.ts";
 import { expect, test } from "../fixtures.ts";
 import { editModeHints, editModeLabels } from "../pages/EventPopover.ts";
 
-// All events are around the current week; times are in the browser's time zone.
+// All events are in the current week; times are in the browser's time zone.
 
 test.describe("08 Full editor", () => {
   test('08-01 With the simple editor turned off, open a recurring occurrence — the full editor opens read-only with an "Edit" menu in the header; choose a mode to start editing', async ({
@@ -17,25 +16,28 @@ test.describe("08 Full editor", () => {
     calendar,
     story,
   }) => {
-    // Five Wednesdays, from two weeks ago to in two weeks
+    // Every day from Monday to Friday this week
     const wednesday = thisWeek("wednesday");
     await caldav.putEvent(
       vevent({
         summary: "Team sync",
-        date: addDays(wednesday, -14),
+        date: thisWeek("monday"),
         from: "14:00",
         to: "15:00",
-        rrule: "FREQ=WEEKLY;COUNT=5",
+        rrule: "FREQ=DAILY;COUNT=5",
       }),
     );
     // Calendar settings → "Simple event editor" off
     await calendar.setSimpleEditor(false);
 
     const editor = await story.step(
-      'Open "Team sync" this Wednesday — the full editor opens read-only, with "Edit" in the header',
+      'Open Wednesday\'s "Team sync" — the full editor opens read-only, with "Edit" in the header',
       async () => {
         await calendar.goto("timeGridWeek", wednesday);
-        const editor = await calendar.openEventInFullEditor("Team sync");
+        const editor = await calendar.openEventInFullEditor(
+          "Team sync",
+          wednesday,
+        );
         await expect(editor.root).toContainText("Team sync");
         await expect(editor.editMenuButton).toBeVisible();
         await expect(editor.title).toBeHidden();
@@ -69,12 +71,15 @@ test.describe("08 Full editor", () => {
     );
 
     await story.step(
-      'Change the title to "Team sync (remote)" and click "Update" — the editor closes, this Wednesday shows the new title',
+      'Change the title to "Team sync (remote)" and click "Update" — the editor closes; Wednesday shows the new title, the other days "Team sync"',
       async () => {
         await editor.title.fill("Team sync (remote)");
         await editor.updateButton.click();
         await expect(editor.root).toBeHidden();
-        await expect(calendar.event("Team sync (remote)")).toBeVisible();
+        await expect(
+          calendar.event("Team sync (remote)", wednesday),
+        ).toBeVisible();
+        await expect(calendar.event("Team sync")).toHaveCount(4);
       },
     );
 
@@ -132,23 +137,23 @@ test.describe("08 Full editor", () => {
     calendar,
     story,
   }) => {
-    // Five Wednesdays, from two weeks ago to in two weeks
+    // Every day from Monday to Friday this week
     const wednesday = thisWeek("wednesday");
     await caldav.putEvent(
       vevent({
         summary: "Team sync",
-        date: addDays(wednesday, -14),
+        date: thisWeek("monday"),
         from: "14:00",
         to: "15:00",
-        rrule: "FREQ=WEEKLY;COUNT=5",
+        rrule: "FREQ=DAILY;COUNT=5",
       }),
     );
 
     const popover = await story.step(
-      'Open "Team sync" this Wednesday and choose "Edit entire series"',
+      'Open Wednesday\'s "Team sync" and choose "Edit entire series"',
       async () => {
         await calendar.goto("timeGridWeek", wednesday);
-        const popover = await calendar.openEvent("Team sync");
+        const popover = await calendar.openEvent("Team sync", wednesday);
         await popover.startEditing("series");
         await expect(popover.editModeHint).toHaveText(editModeHints.series);
         return popover;
@@ -176,11 +181,13 @@ test.describe("08 Full editor", () => {
     );
 
     await story.step(
-      'Open "Team sync" next Wednesday — it is in "Room 2" too',
+      'Open Thursday\'s "Team sync" — it is in "Room 2" too',
       async () => {
-        await calendar.goto("timeGridWeek", addDays(wednesday, 7));
-        const next = await calendar.openEvent("Team sync");
-        await expect(next.location).toContainText("Room 2");
+        const thursday = await calendar.openEvent(
+          "Team sync",
+          thisWeek("thursday"),
+        );
+        await expect(thursday.location).toContainText("Room 2");
       },
     );
 
@@ -196,23 +203,23 @@ test.describe("08 Full editor", () => {
     calendar,
     story,
   }) => {
-    // Five Wednesdays, from two weeks ago to in two weeks
+    // Every day from Monday to Friday this week
     const wednesday = thisWeek("wednesday");
     await caldav.putEvent(
       vevent({
         summary: "Team sync",
-        date: addDays(wednesday, -14),
+        date: thisWeek("monday"),
         from: "14:00",
         to: "15:00",
-        rrule: "FREQ=WEEKLY;COUNT=5",
+        rrule: "FREQ=DAILY;COUNT=5",
       }),
     );
 
     const popover = await story.step(
-      'Open "Team sync" this Wednesday',
+      'Open Wednesday\'s "Team sync"',
       async () => {
         await calendar.goto("timeGridWeek", wednesday);
-        const popover = await calendar.openEvent("Team sync");
+        const popover = await calendar.openEvent("Team sync", wednesday);
         await expect(popover.editMenuButton).toBeVisible();
         return popover;
       },
@@ -236,20 +243,20 @@ test.describe("08 Full editor", () => {
     calendar,
     story,
   }) => {
-    // Five Wednesdays, from two weeks ago to in two weeks
+    // Every day from Monday to Friday this week
     const wednesday = thisWeek("wednesday");
     const uid = await caldav.putEvent(
       vevent({
         summary: "Team sync",
-        date: addDays(wednesday, -14),
+        date: thisWeek("monday"),
         from: "14:00",
         to: "15:00",
-        rrule: "FREQ=WEEKLY;COUNT=5",
+        rrule: "FREQ=DAILY;COUNT=5",
       }),
     );
 
     const editor = await story.step(
-      'Open the link to this Wednesday\'s "Team sync" in the full editor — it opens read-only, with "Edit" in the header',
+      'Open the link to Wednesday\'s "Team sync" in the full editor — it opens read-only, with "Edit" in the header',
       async () => {
         const editor = await calendar.gotoFullEditor(
           "timeGridWeek",

@@ -1,9 +1,9 @@
-import { addDays, icalDate, longDate, thisWeek } from "../../support/dates.ts";
+import { icalDate, longDate, thisWeek } from "../../support/dates.ts";
 import { vevent } from "../../support/ical.ts";
 import { expect, test } from "../fixtures.ts";
 import { editModeHints } from "../pages/EventPopover.ts";
 
-// All events are around the current week; times are in the browser's time zone.
+// All events are in the current week; times are in the browser's time zone.
 
 test.describe("05 This and future", () => {
   test('05-01 Open a middle occurrence, choose "this and future", change a property, save — the original series ends before that date and a new series starts there with the change; both stay in the original calendar', async ({
@@ -13,24 +13,24 @@ test.describe("05 This and future", () => {
   }) => {
     // A second calendar, to check that nothing ends up there
     await caldav.createCalendar("work", "Work");
-    // Five Wednesdays, from two weeks ago to in two weeks, in "Personal"
+    // Every day from Monday to Friday this week, in "Personal"
     const wednesday = thisWeek("wednesday");
     await caldav.putEvent(
       vevent({
         summary: "Team sync",
-        date: addDays(wednesday, -14),
+        date: thisWeek("monday"),
         from: "14:00",
         to: "15:00",
-        rrule: "FREQ=WEEKLY;COUNT=5",
+        rrule: "FREQ=DAILY;COUNT=5",
       }),
       "personal",
     );
 
     const popover = await story.step(
-      'Open "Team sync" this Wednesday and choose "Edit this and future occurrences"',
+      'Open Wednesday\'s "Team sync" and choose "Edit this and future occurrences"',
       async () => {
         await calendar.goto("timeGridWeek", wednesday);
-        const popover = await calendar.openEvent("Team sync");
+        const popover = await calendar.openEvent("Team sync", wednesday);
         await popover.startEditing("future");
         await expect(popover.editModeHint).toHaveText(editModeHints.future);
         return popover;
@@ -47,41 +47,29 @@ test.describe("05 This and future", () => {
     );
 
     await story.step(
-      'This Wednesday shows "Team sync (new format)" instead of "Team sync"',
+      'Wednesday to Friday show "Team sync (new format)", Monday and Tuesday still "Team sync"',
       async () => {
         await expect(
-          calendar.event("Team sync (new format)"),
+          calendar.event("Team sync (new format)", wednesday),
         ).toHaveAccessibleName(
           `Team sync (new format), ${longDate(wednesday)} at 2:00 PM to 3:00 PM`,
         );
-        await expect(calendar.event("Team sync")).toHaveCount(0);
+        await expect(calendar.event("Team sync (new format)")).toHaveCount(3);
+        await expect(calendar.event("Team sync")).toHaveCount(2);
       },
     );
 
-    await story.step(
-      'Next Wednesday shows "Team sync (new format)" too',
-      async () => {
-        await calendar.goto("timeGridWeek", addDays(wednesday, 7));
-        await expect(calendar.event("Team sync (new format)")).toBeVisible();
-      },
-    );
-
-    await story.step('Last Wednesday still shows "Team sync"', async () => {
-      await calendar.goto("timeGridWeek", addDays(wednesday, -7));
-      await expect(calendar.event("Team sync")).toBeVisible();
-    });
-
-    // Two series in "Personal": the original one ending before this Wednesday,
-    // and a new one starting this Wednesday
+    // Two series in "Personal": the original one ending before Wednesday, and
+    // a new one starting on Wednesday
     const original = await caldav.findEvents("Team sync", "personal");
     expect(original).toHaveLength(1);
-    expect(original[0]).toMatch(/^RRULE:FREQ=WEEKLY;UNTIL=\d{8}T\d{6}Z\r?$/m);
+    expect(original[0]).toMatch(/^RRULE:FREQ=DAILY;UNTIL=\d{8}T\d{6}Z\r?$/m);
     const split = await caldav.findEvents("Team sync (new format)", "personal");
     expect(split).toHaveLength(1);
     expect(split[0]).toContain(
       `DTSTART;TZID=Europe/Berlin:${icalDate(wednesday)}T140000`,
     );
-    expect(split[0]).toMatch(/^RRULE:FREQ=WEEKLY/m);
+    expect(split[0]).toMatch(/^RRULE:FREQ=DAILY/m);
     expect(await caldav.listEvents("work")).toHaveLength(0);
   });
 
@@ -92,23 +80,23 @@ test.describe("05 This and future", () => {
   }) => {
     // A second calendar, so that the calendar picker could offer a choice
     await caldav.createCalendar("work", "Work");
-    // Five Wednesdays, from two weeks ago to in two weeks
+    // Every day from Monday to Friday this week
     const wednesday = thisWeek("wednesday");
     await caldav.putEvent(
       vevent({
         summary: "Team sync",
-        date: addDays(wednesday, -14),
+        date: thisWeek("monday"),
         from: "14:00",
         to: "15:00",
-        rrule: "FREQ=WEEKLY;COUNT=5",
+        rrule: "FREQ=DAILY;COUNT=5",
       }),
     );
 
     const popover = await story.step(
-      'Open "Team sync" this Wednesday and choose "Edit this and future occurrences" — the calendar cannot be changed',
+      'Open Wednesday\'s "Team sync" and choose "Edit this and future occurrences" — the calendar cannot be changed',
       async () => {
         await calendar.goto("timeGridWeek", wednesday);
-        const popover = await calendar.openEvent("Team sync");
+        const popover = await calendar.openEvent("Team sync", wednesday);
         await popover.startEditing("future");
         await expect(popover.calendarPicker).toBeDisabled();
         return popover;

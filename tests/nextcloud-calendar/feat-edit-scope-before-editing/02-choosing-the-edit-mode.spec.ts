@@ -1,4 +1,4 @@
-import { addDays, thisWeek } from "../../support/dates.ts";
+import { thisWeek } from "../../support/dates.ts";
 import { splitEvent, vevent } from "../../support/ical.ts";
 import { expect, test } from "../fixtures.ts";
 import { editModeHints, editModeLabels } from "../pages/EventPopover.ts";
@@ -9,23 +9,23 @@ test.describe("02 Choosing the edit mode", () => {
     calendar,
     story,
   }) => {
-    // Five Wednesdays, from two weeks ago to in two weeks
+    // Every day from Monday to Friday this week
     const wednesday = thisWeek("wednesday");
     await caldav.putEvent(
       vevent({
         summary: "Team sync",
-        date: addDays(wednesday, -14),
+        date: thisWeek("monday"),
         from: "14:00",
         to: "15:00",
-        rrule: "FREQ=WEEKLY;COUNT=5",
+        rrule: "FREQ=DAILY;COUNT=5",
       }),
     );
 
     const popover = await story.step(
-      'Open "Team sync" this Wednesday, a middle occurrence',
+      'Open Wednesday\'s "Team sync", a middle occurrence',
       async () => {
         await calendar.goto("timeGridWeek", wednesday);
-        return calendar.openEvent("Team sync");
+        return calendar.openEvent("Team sync", wednesday);
       },
     );
 
@@ -47,23 +47,23 @@ test.describe("02 Choosing the edit mode", () => {
     calendar,
     story,
   }) => {
-    // Five Wednesdays, from this week on
-    const wednesday = thisWeek("wednesday");
+    // Every day from Monday to Friday this week
+    const monday = thisWeek("monday");
     await caldav.putEvent(
       vevent({
         summary: "Team sync",
-        date: wednesday,
+        date: monday,
         from: "14:00",
         to: "15:00",
-        rrule: "FREQ=WEEKLY;COUNT=5",
+        rrule: "FREQ=DAILY;COUNT=5",
       }),
     );
 
     const popover = await story.step(
-      'Open "Team sync" this Wednesday, the first occurrence',
+      'Open Monday\'s "Team sync", the first occurrence',
       async () => {
-        await calendar.goto("timeGridWeek", wednesday);
-        return calendar.openEvent("Team sync");
+        await calendar.goto("timeGridWeek", monday);
+        return calendar.openEvent("Team sync", monday);
       },
     );
 
@@ -84,25 +84,25 @@ test.describe("02 Choosing the edit mode", () => {
     calendar,
     story,
   }) => {
-    // Five Wednesdays at 14:00, from two weeks ago to in two weeks;
-    // this week's occurrence was moved to 16:00
+    // Every day from Monday to Friday this week at 14:00; Wednesday's
+    // occurrence was moved to 16:00
     const wednesday = thisWeek("wednesday");
     await caldav.putEvent(
       vevent({
         summary: "Team sync",
-        date: addDays(wednesday, -14),
+        date: thisWeek("monday"),
         from: "14:00",
         to: "15:00",
-        rrule: "FREQ=WEEKLY;COUNT=5",
+        rrule: "FREQ=DAILY;COUNT=5",
         exceptions: [{ occurrence: wednesday, from: "16:00", to: "17:00" }],
       }),
     );
 
     const popover = await story.step(
-      'Open "Team sync" this Wednesday, moved to 16:00',
+      'Open Wednesday\'s "Team sync", moved to 4:00 PM',
       async () => {
         await calendar.goto("timeGridWeek", wednesday);
-        return calendar.openEvent("Team sync");
+        return calendar.openEvent("Team sync", wednesday);
       },
     );
 
@@ -123,23 +123,23 @@ test.describe("02 Choosing the edit mode", () => {
     calendar,
     story,
   }) => {
-    // Five Wednesdays, from two weeks ago to in two weeks
+    // Every day from Monday to Friday this week
     const wednesday = thisWeek("wednesday");
     await caldav.putEvent(
       vevent({
         summary: "Team sync",
-        date: addDays(wednesday, -14),
+        date: thisWeek("monday"),
         from: "14:00",
         to: "15:00",
-        rrule: "FREQ=WEEKLY;COUNT=5",
+        rrule: "FREQ=DAILY;COUNT=5",
       }),
     );
     await calendar.goto("timeGridWeek", wednesday);
 
     const popover = await story.step(
-      'Open "Team sync" this Wednesday and choose "Edit this occurrence" — the hint says so, and there is no "Edit" menu to switch',
+      'Open Wednesday\'s "Team sync" and choose "Edit this occurrence" — the hint says so, and there is no "Edit" menu to switch',
       async () => {
-        const popover = await calendar.openEvent("Team sync");
+        const popover = await calendar.openEvent("Team sync", wednesday);
         await popover.startEditing("occurrence");
         await expect(popover.editModeHint).toHaveText(editModeHints.occurrence);
         await expect(popover.editMenuButton).toBeHidden();
@@ -151,7 +151,7 @@ test.describe("02 Choosing the edit mode", () => {
       'Close the editor, open the occurrence again and choose "Edit this and future occurrences" — the hint says so',
       async () => {
         await popover.close();
-        const reopened = await calendar.openEvent("Team sync");
+        const reopened = await calendar.openEvent("Team sync", wednesday);
         await reopened.startEditing("future");
         await expect(reopened.editModeHint).toHaveText(editModeHints.future);
         await expect(reopened.editMenuButton).toBeHidden();
@@ -163,7 +163,7 @@ test.describe("02 Choosing the edit mode", () => {
       'Close the editor, open the occurrence again and choose "Edit entire series" — the hint says so',
       async () => {
         await reopened.close();
-        const again = await calendar.openEvent("Team sync");
+        const again = await calendar.openEvent("Team sync", wednesday);
         await again.startEditing("series");
         await expect(again.editModeHint).toHaveText(editModeHints.series);
         await expect(again.editMenuButton).toBeHidden();
@@ -177,23 +177,23 @@ test.describe("02 Choosing the edit mode", () => {
     page,
     story,
   }) => {
-    // Five Wednesdays, from two weeks ago to in two weeks
+    // Every day from Monday to Friday this week
     const wednesday = thisWeek("wednesday");
     await caldav.putEvent(
       vevent({
         summary: "Team sync",
-        date: addDays(wednesday, -14),
+        date: thisWeek("monday"),
         from: "14:00",
         to: "15:00",
-        rrule: "FREQ=WEEKLY;COUNT=5",
+        rrule: "FREQ=DAILY;COUNT=5",
       }),
     );
 
     const popover = await story.step(
-      'Open "Team sync" this Wednesday, choose "Edit this occurrence" and change the title to "Team sync with Anna"',
+      'Open Wednesday\'s "Team sync", choose "Edit this occurrence" and change the title to "Team sync with Anna"',
       async () => {
         await calendar.goto("timeGridWeek", wednesday);
-        const popover = await calendar.openEvent("Team sync");
+        const popover = await calendar.openEvent("Team sync", wednesday);
         await popover.startEditing("occurrence");
         await popover.title.fill("Team sync with Anna");
         return popover;
@@ -217,10 +217,16 @@ test.describe("02 Choosing the edit mode", () => {
       },
     );
 
-    await story.step('This Wednesday shows "Team sync with Anna"', async () => {
-      await popover.close();
-      await expect(calendar.event("Team sync with Anna")).toBeVisible();
-    });
+    await story.step(
+      'Close the popover — Wednesday shows "Team sync with Anna", the other days "Team sync"',
+      async () => {
+        await popover.close();
+        await expect(
+          calendar.event("Team sync with Anna", wednesday),
+        ).toBeVisible();
+        await expect(calendar.event("Team sync")).toHaveCount(4);
+      },
+    );
 
     const stored = await caldav.findEvents("Team sync");
     expect(stored).toHaveLength(1);

@@ -1,9 +1,9 @@
-import { addDays, icalDate, thisWeek } from "../../support/dates.ts";
+import { icalDate, thisWeek } from "../../support/dates.ts";
 import { splitEvent, vevent } from "../../support/ical.ts";
 import { expect, test } from "../fixtures.ts";
 import { editModeHints } from "../pages/EventPopover.ts";
 
-// All events are around the current week; times are in the browser's time zone.
+// All events are in the current week; times are in the browser's time zone.
 
 test.describe("07 Auto-save and shortcuts", () => {
   test('07-01 Edit an occurrence in the popover (any mode), then click outside it — "Discard changes?" appears', async ({
@@ -11,23 +11,23 @@ test.describe("07 Auto-save and shortcuts", () => {
     calendar,
     story,
   }) => {
-    // Five Wednesdays, from two weeks ago to in two weeks
+    // Every day from Monday to Friday this week
     const wednesday = thisWeek("wednesday");
     await caldav.putEvent(
       vevent({
         summary: "Team sync",
-        date: addDays(wednesday, -14),
+        date: thisWeek("monday"),
         from: "14:00",
         to: "15:00",
-        rrule: "FREQ=WEEKLY;COUNT=5",
+        rrule: "FREQ=DAILY;COUNT=5",
       }),
     );
 
     const popover = await story.step(
-      'Open "Team sync" this Wednesday, choose "Edit this occurrence" and change the title to "Team sync (remote)"',
+      'Open Wednesday\'s "Team sync", choose "Edit this occurrence" and change the title to "Team sync (remote)"',
       async () => {
         await calendar.goto("timeGridWeek", wednesday);
-        const popover = await calendar.openEvent("Team sync");
+        const popover = await calendar.openEvent("Team sync", wednesday);
         await popover.startEditing("occurrence");
         await expect(popover.editModeHint).toHaveText(editModeHints.occurrence);
         await popover.title.fill("Team sync (remote)");
@@ -44,11 +44,11 @@ test.describe("07 Auto-save and shortcuts", () => {
     );
 
     await story.step(
-      'Click "Discard" — the popover closes and the grid still shows "Team sync"',
+      'Click "Discard" — the popover closes and every day still shows "Team sync"',
       async () => {
         await popover.discardChanges();
         await expect(popover.root).toBeHidden();
-        await expect(calendar.event("Team sync")).toBeVisible();
+        await expect(calendar.event("Team sync")).toHaveCount(5);
         await expect(calendar.event("Team sync (remote)")).toHaveCount(0);
       },
     );
@@ -64,23 +64,23 @@ test.describe("07 Auto-save and shortcuts", () => {
     calendar,
     story,
   }) => {
-    // Five Wednesdays, from two weeks ago to in two weeks
+    // Every day from Monday to Friday this week
     const wednesday = thisWeek("wednesday");
     await caldav.putEvent(
       vevent({
         summary: "Team sync",
-        date: addDays(wednesday, -14),
+        date: thisWeek("monday"),
         from: "14:00",
         to: "15:00",
-        rrule: "FREQ=WEEKLY;COUNT=5",
+        rrule: "FREQ=DAILY;COUNT=5",
       }),
     );
 
     const popover = await story.step(
-      'Open "Team sync" this Wednesday, choose "Edit this and future occurrences" and change the title to "Team sync (new format)"',
+      'Open Wednesday\'s "Team sync", choose "Edit this and future occurrences" and change the title to "Team sync (new format)"',
       async () => {
         await calendar.goto("timeGridWeek", wednesday);
-        const popover = await calendar.openEvent("Team sync");
+        const popover = await calendar.openEvent("Team sync", wednesday);
         await popover.startEditing("future");
         await expect(popover.editModeHint).toHaveText(editModeHints.future);
         await popover.title.fill("Team sync (new format)");
@@ -89,26 +89,21 @@ test.describe("07 Auto-save and shortcuts", () => {
     );
 
     await story.step(
-      'Press the browser\'s Back button — the popover closes without asking, and the grid shows "Team sync (new format)"',
+      'Press the browser\'s Back button — the popover closes without asking; Wednesday to Friday show "Team sync (new format)", Monday and Tuesday "Team sync"',
       async () => {
         await calendar.back();
         await expect(popover.root).toBeHidden();
         await expect(popover.discardChangesDialog).toBeHidden();
-        await expect(calendar.event("Team sync (new format)")).toBeVisible();
-        await expect(calendar.event("Team sync")).toHaveCount(0);
+        await expect(calendar.event("Team sync (new format)")).toHaveCount(3);
+        await expect(calendar.event("Team sync")).toHaveCount(2);
       },
     );
 
-    await story.step('Last Wednesday still shows "Team sync"', async () => {
-      await calendar.goto("timeGridWeek", addDays(wednesday, -7));
-      await expect(calendar.event("Team sync")).toBeVisible();
-    });
-
-    // Split as "this and future" saves: the original series ends before this
-    // Wednesday, a new one starts this Wednesday
+    // Split as "this and future" saves: the original series ends before
+    // Wednesday, a new one starts on Wednesday
     const original = await caldav.findEvents("Team sync");
     expect(original).toHaveLength(1);
-    expect(original[0]).toMatch(/^RRULE:FREQ=WEEKLY;UNTIL=\d{8}T\d{6}Z\r?$/m);
+    expect(original[0]).toMatch(/^RRULE:FREQ=DAILY;UNTIL=\d{8}T\d{6}Z\r?$/m);
     const split = await caldav.findEvents("Team sync (new format)");
     expect(split).toHaveLength(1);
     expect(split[0]).toContain(
@@ -126,15 +121,15 @@ test.describe("07 Auto-save and shortcuts", () => {
     await caldav.putEvent(
       vevent({ summary: "Lunch", date: monday, from: "12:00", to: "13:00" }),
     );
-    // Event B: five Fridays, from two weeks ago to in two weeks
+    // Event B: every day from Monday to Friday this week
     const friday = thisWeek("friday");
     await caldav.putEvent(
       vevent({
         summary: "Team sync",
-        date: addDays(friday, -14),
+        date: monday,
         from: "14:00",
         to: "15:00",
-        rrule: "FREQ=WEEKLY;COUNT=5",
+        rrule: "FREQ=DAILY;COUNT=5",
       }),
     );
 
@@ -146,30 +141,30 @@ test.describe("07 Auto-save and shortcuts", () => {
     });
 
     await story.step(
-      'Open "Team sync" on Friday, choose "Edit entire series" and change the title to "Weekly sync"',
+      'Open Friday\'s "Team sync", choose "Edit entire series" and change the title to "Daily sync"',
       async () => {
-        await calendar.openEvent("Team sync");
+        await calendar.openEvent("Team sync", friday);
         await popover.startEditing("series");
         await expect(popover.editModeHint).toHaveText(editModeHints.series);
-        await popover.title.fill("Weekly sync");
+        await popover.title.fill("Daily sync");
       },
     );
 
     await story.step(
-      'Press the browser\'s Back button — "Lunch" opens again, and the grid shows "Weekly sync"',
+      'Press the browser\'s Back button — "Lunch" opens again, and every day shows "Daily sync"',
       async () => {
         await calendar.back();
         await expect(popover.root).toContainText("Lunch");
         await expect(popover.editButton).toBeVisible();
-        await expect(calendar.event("Weekly sync")).toBeVisible();
+        await expect(calendar.event("Daily sync")).toHaveCount(5);
         await expect(calendar.event("Team sync")).toHaveCount(0);
       },
     );
 
     expect(await caldav.findEvents("Team sync")).toHaveLength(0);
-    const stored = await caldav.findEvents("Weekly sync");
+    const stored = await caldav.findEvents("Daily sync");
     expect(stored).toHaveLength(1);
-    expect(stored[0]).toContain("RRULE:FREQ=WEEKLY;COUNT=5");
+    expect(stored[0]).toContain("RRULE:FREQ=DAILY;COUNT=5");
     expect(splitEvent(stored[0]).exceptions).toHaveLength(0);
   });
 
@@ -178,23 +173,23 @@ test.describe("07 Auto-save and shortcuts", () => {
     calendar,
     story,
   }) => {
-    // Five Wednesdays, from two weeks ago to in two weeks
+    // Every day from Monday to Friday this week
     const wednesday = thisWeek("wednesday");
     await caldav.putEvent(
       vevent({
         summary: "Team sync",
-        date: addDays(wednesday, -14),
+        date: thisWeek("monday"),
         from: "14:00",
         to: "15:00",
-        rrule: "FREQ=WEEKLY;COUNT=5",
+        rrule: "FREQ=DAILY;COUNT=5",
       }),
     );
 
     const popover = await story.step(
-      'Open "Team sync" this Wednesday, choose "Edit this occurrence" and change the title to "Team sync (remote)"',
+      'Open Wednesday\'s "Team sync", choose "Edit this occurrence" and change the title to "Team sync (remote)"',
       async () => {
         await calendar.goto("timeGridWeek", wednesday);
-        const popover = await calendar.openEvent("Team sync");
+        const popover = await calendar.openEvent("Team sync", wednesday);
         await popover.startEditing("occurrence");
         await expect(popover.editModeHint).toHaveText(editModeHints.occurrence);
         await popover.title.fill("Team sync (remote)");
@@ -203,19 +198,16 @@ test.describe("07 Auto-save and shortcuts", () => {
     );
 
     await story.step(
-      'Press Ctrl+Enter — the popover closes, and this Wednesday shows "Team sync (remote)"',
+      'Press Ctrl+Enter — the popover closes; Wednesday shows "Team sync (remote)", the other days "Team sync"',
       async () => {
         await popover.saveWithShortcut();
         await expect(popover.root).toBeHidden();
-        await expect(calendar.event("Team sync (remote)")).toBeVisible();
-        await expect(calendar.event("Team sync")).toHaveCount(0);
+        await expect(
+          calendar.event("Team sync (remote)", wednesday),
+        ).toBeVisible();
+        await expect(calendar.event("Team sync")).toHaveCount(4);
       },
     );
-
-    await story.step('Next Wednesday still shows "Team sync"', async () => {
-      await calendar.goto("timeGridWeek", addDays(wednesday, 7));
-      await expect(calendar.event("Team sync")).toBeVisible();
-    });
 
     const stored = await caldav.findEvents("Team sync");
     expect(stored).toHaveLength(1);
@@ -233,23 +225,23 @@ test.describe("07 Auto-save and shortcuts", () => {
     calendar,
     story,
   }) => {
-    // Five Wednesdays, from two weeks ago to in two weeks
+    // Every day from Monday to Friday this week
     const wednesday = thisWeek("wednesday");
     await caldav.putEvent(
       vevent({
         summary: "Team sync",
-        date: addDays(wednesday, -14),
+        date: thisWeek("monday"),
         from: "14:00",
         to: "15:00",
-        rrule: "FREQ=WEEKLY;COUNT=5",
+        rrule: "FREQ=DAILY;COUNT=5",
       }),
     );
 
     const popover = await story.step(
-      'Open "Team sync" this Wednesday, choose "Edit entire series", set the location "Room 2" and click "Update" — the popover returns to view mode',
+      'Open Wednesday\'s "Team sync", choose "Edit entire series", set the location "Room 2" and click "Update" — the popover returns to view mode',
       async () => {
         await calendar.goto("timeGridWeek", wednesday);
-        const popover = await calendar.openEvent("Team sync");
+        const popover = await calendar.openEvent("Team sync", wednesday);
         await popover.startEditing("series");
         await popover.locationInput.fill("Room 2");
         await popover.updateButton.click();
@@ -269,21 +261,25 @@ test.describe("07 Auto-save and shortcuts", () => {
     );
 
     await story.step(
-      'Press the browser\'s Back button — the popover closes, and this Wednesday shows "Team sync (remote)"',
+      'Press the browser\'s Back button — the popover closes; Wednesday shows "Team sync (remote)", the other days "Team sync"',
       async () => {
         await calendar.back();
         await expect(popover.root).toBeHidden();
-        await expect(calendar.event("Team sync (remote)")).toBeVisible();
-        await expect(calendar.event("Team sync")).toHaveCount(0);
+        await expect(
+          calendar.event("Team sync (remote)", wednesday),
+        ).toBeVisible();
+        await expect(calendar.event("Team sync")).toHaveCount(4);
       },
     );
 
     await story.step(
-      'Open "Team sync" next Wednesday — it is in "Room 2"',
+      'Open Thursday\'s "Team sync" — it is in "Room 2"',
       async () => {
-        await calendar.goto("timeGridWeek", addDays(wednesday, 7));
-        const next = await calendar.openEvent("Team sync");
-        await expect(next.location).toContainText("Room 2");
+        const thursday = await calendar.openEvent(
+          "Team sync",
+          thisWeek("thursday"),
+        );
+        await expect(thursday.location).toContainText("Room 2");
       },
     );
 
