@@ -14,6 +14,10 @@ for how to run everything.
   and the `playwright` service (profile `test`) that runs the tests
 - `docker/nextcloud/`: `php:8.3-apache` image with the PHP extensions Nextcloud needs, and the
   entrypoint that installs and configures Nextcloud on every start
+- `scripts/ci-start-services.sh`: CI's faster `docker compose up -d --wait`. Runs the parts in
+  parallel, pulls the Nextcloud image from GHCR (tagged with a hash of `docker/nextcloud/`, built
+  and pushed when missing) and skips the calendar build when the workflow restored it from
+  the Actions cache (keyed on the calendar commit and `compose.yaml`)
 - `scripts/publish-results.ts`: publishes the last run's `story-report/` to `docs/runs/<date>/`
   and regenerates `docs/README.md`, the list of all runs
 - `docs/`: published test runs, served by GitHub Pages from `main` (`/docs`); old runs are kept

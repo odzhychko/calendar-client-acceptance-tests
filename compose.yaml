@@ -41,6 +41,8 @@ services:
 
   # PHP/Apache runtime (docker/nextcloud), running the server checkout in sut/
   nextcloud:
+    # CI pulls a prebuilt image from GHCR (see scripts/ci-start-services.sh)
+    image: ${NEXTCLOUD_IMAGE:-calendar-client-acceptance-nextcloud}
     build: ./docker/nextcloud
     entrypoint: ["/setup/entrypoint.sh"]
     environment:

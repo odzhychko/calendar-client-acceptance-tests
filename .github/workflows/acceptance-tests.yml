@@ -38,6 +38,8 @@ jobs:
     permissions:
       # Push the published run to docs/ on main
       contents: write
+      # Push the Nextcloud image to GHCR
+      packages: write
     steps:
       - uses: actions/checkout@v5
         with:
@@ -49,14 +51,54 @@ jobs:
           echo "HOST_UID=$(id -u)" >> "$GITHUB_ENV"
           echo "HOST_GID=$(id -g)" >> "$GITHUB_ENV"
 
+      # A new tag whenever docker/nextcloud/ changes; built and pushed by the first run that needs it
+      - name: Name the Nextcloud image after its build files
+        env:
+          HASH: ${{ hashFiles('docker/nextcloud/**') }}
+        run: echo "NEXTCLOUD_IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}/nextcloud:${HASH:0:16}" >> "$GITHUB_ENV"
+
+      - name: Log in to GHCR
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
       - name: Check out the systems under test
-        run: ./scripts/checkout.sh
+        id: sut
+        run: |
+          ./scripts/checkout.sh
+          echo "calendar-commit=$(git -C sut/clients/nextcloud-calendar rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      # The calendar's build output, reused while its commit and the build commands
+      # (compose.yaml) stay the same
+      - name: Restore the built calendar
+        id: calendar-build
+        uses: actions/cache/restore@v6
+        with:
+          key: calendar-build-${{ steps.sut.outputs.calendar-commit }}-${{ hashFiles('compose.yaml') }}
+          path: |
+            sut/clients/nextcloud-calendar/css
+            sut/clients/nextcloud-calendar/js
+            sut/clients/nextcloud-calendar/vendor
 
       - name: Build the calendar and start Nextcloud
-        run: docker compose up -d --wait
+        env:
+          CALENDAR_BUILT: ${{ steps.calendar-build.outputs.cache-hit }}
+        run: ./scripts/ci-start-services.sh
+
+      # Right after the build, so that failing tests do not prevent saving it
+      - name: Save the built calendar
+        if: steps.calendar-build.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          key: ${{ steps.calendar-build.outputs.cache-primary-key }}
+          path: |
+            sut/clients/nextcloud-calendar/css
+            sut/clients/nextcloud-calendar/js
+            sut/clients/nextcloud-calendar/vendor
 
       - name: Run the tests
-        run: docker compose run --rm playwright
+        # --no-deps: Nextcloud is running already; without it, compose would build the calendar again
+        run: docker compose run --rm --no-deps playwright
 
       - name: Collect server logs
         if: ${{ !cancelled() }}
