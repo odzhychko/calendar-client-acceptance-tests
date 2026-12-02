@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # This repository uses SHA-256 objects. actions/checkout runs a plain `git init`,
+  # which creates a SHA-1 repository that cannot fetch from it.
+  GIT_DEFAULT_HASH: sha256
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true

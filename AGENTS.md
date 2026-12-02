@@ -79,7 +79,8 @@ Tests for a PR with a testing checklist in its description (the folder's `README
 
 - This repository uses **SHA-256 git objects**; the upstream repos are SHA-1 and cannot be
   submodules. The clones in `sut/` are plain checkouts managed by `scripts/checkout.sh`
-  (also simpler to work with).
+  (also simpler to work with). In GitHub Actions, `actions/checkout` only works with
+  `GIT_DEFAULT_HASH: sha256` set in the workflow.
 - The server checkout is mounted **read-only**; `config/` and `data/` are tmpfs, so every
   `docker compose up` is a fresh install. `checkout.sh` pre-creates mountpoints in the checkout
   so Docker does not create them as root.
