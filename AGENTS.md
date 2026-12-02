@@ -44,7 +44,8 @@ npx tsc --noEmit
 ```
 
 Tests only run in the Playwright container (browsers are not installed on the host).
-Reports: `story-report/README.md` (start here), `playwright-report/`, `test-results/`.
+Reports: `story-report/README.md` (start here; markdown, for reading in an editor), `story-report/index.html`
+(the same stories as HTML step viewers, as published on GitHub Pages), `playwright-report/`, `test-results/`.
 
 ## Writing tests
 

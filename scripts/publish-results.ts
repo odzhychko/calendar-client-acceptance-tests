@@ -45,8 +45,11 @@ const runs = readdirSync(RUNS)
   .reverse()
   .map((name) => ({ name, summary: readSummary(join(RUNS, name)) }));
 
+// Runs published before the HTML step viewer existed only have README.md
 const runLink = (run: (typeof runs)[number]) =>
-  `[${run.summary.date.replace("T", " ").slice(0, 16)} UTC](runs/${run.name}/README.md)`;
+  `[${run.summary.date.replace("T", " ").slice(0, 16)} UTC](runs/${run.name}/${
+    existsSync(join(RUNS, run.name, "index.html")) ? "index.html" : "README.md"
+  })`;
 
 const lines = [
   "# Calendar client acceptance test results",
