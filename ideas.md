@@ -61,13 +61,6 @@ and what was reported.
 
 ### This and future
 
-- **First remaining occurrence after deleting the first** ([#6201], [#5602], [#8991]): delete Monday
-  with "Delete this occurrence", then open Tuesday. Which modes does the menu offer? Tuesday is the
-  first visible occurrence but not the series' start ([#8991]'s last comment: the old code treated
-  it as the first). Checked: Tuesday counts as the first occurrence ("this occurrence" and "entire
-  series" only), so "this and future", reported to fail with "This recurrence rule does not
-  generate any valid instances", cannot be chosen there. Deleting Tuesday with "Delete this
-  occurrence" is automated (`ideas/02`); the edit modes are not.
 - **Close the popover after saving** ([#8667]): after "Update this and all future", clicking outside
   the popover asked "Discard changes?" although everything was saved. Check after saving in each
   mode.
@@ -154,6 +147,8 @@ and what was reported.
 - [#8957], [#8360]: moving a series to another weekday keeps BYDAY: `bugs/01`.
 - [#8990], [#8991], [#9017]: editing and deleting the first occurrence on its own: 04-02, 06-01;
   deleting the first remaining one after the first was deleted: `ideas/02`.
+- [#6201], [#5602]: after deleting the first occurrence, the next one counts as the first ("this
+  and future" is not offered there), and renaming the series from it works: `ideas/01`.
 - [#3355], [#6873], [#7771]: updating, deleting and moving the entire series: 03-01, 03-05, 06-04.
 - [#3283], [#5110]: "this and future" on a series with a count: 05-01; with a deleted occurrence
   `bugs/03`.

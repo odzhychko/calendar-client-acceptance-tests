@@ -173,9 +173,11 @@ export class EventPopover {
     await waitForTitleFocus(this.title);
   }
 
-  /** Choose an edit mode from the "Edit" menu, without waiting for editing to start */
+  /** Choose an edit mode from the "Edit" menu (opened if needed), without waiting for editing to start */
   async chooseEditMode(mode: EditMode): Promise<void> {
-    await this.editMenuButton.click();
+    if (!(await this.editModeOptions.first().isVisible())) {
+      await this.editMenuButton.click();
+    }
     await this.editModeOptions
       .filter({ hasText: editModeLabels[mode] })
       .click();

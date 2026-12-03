@@ -6,7 +6,7 @@ import {
 } from "../../../support/dates.ts";
 import { splitEvent, vevent } from "../../../support/ical.ts";
 import { expect, test } from "../../fixtures.ts";
-import { editModeHints } from "../../pages/EventPopover.ts";
+import { editModeHints, editModeLabels } from "../../pages/EventPopover.ts";
 
 // All events are in the current week; times are in the browser's time zone.
 
@@ -307,5 +307,85 @@ test.describe("01 Entire series", () => {
     const moved = await caldav.findEvents("Team sync", "work");
     expect(moved).toHaveLength(1);
     expect(splitEvent(moved[0]).exceptions).toHaveLength(1);
+  });
+
+  // https://github.com/nextcloud/calendar/issues/6201: after deleting the
+  // first occurrence, renaming the series from the new first occurrence failed
+  // with "Failed to save event"
+  test('Delete Monday, the first occurrence, then rename the series from Tuesday in "entire series" — every remaining day gets the new title', async ({
+    caldav,
+    calendar,
+    story,
+  }) => {
+    // Every day from Monday to Friday this week
+    const monday = thisWeek("monday");
+    const tuesday = thisWeek("tuesday");
+    await caldav.putEvent(
+      vevent({
+        summary: "Team sync",
+        date: monday,
+        from: "14:00",
+        to: "15:00",
+        rrule: "FREQ=DAILY;COUNT=5",
+      }),
+    );
+
+    await story.step(
+      'Open Monday\'s "Team sync", the first occurrence, and click "Actions" › "Delete this occurrence" — Monday disappears',
+      async () => {
+        await calendar.goto("timeGridWeek", monday);
+        const popover = await calendar.openEvent("Team sync", monday);
+        await popover.delete("occurrence");
+        await expect(popover.root).toBeHidden();
+        await expect(calendar.event("Team sync", monday)).toHaveCount(0);
+        await expect(calendar.event("Team sync")).toHaveCount(4);
+      },
+    );
+
+    const popover = await story.step(
+      'Open Tuesday\'s "Team sync", now the first occurrence, and click "Edit" — the menu offers "this occurrence" and "entire series" only',
+      async () => {
+        const popover = await calendar.openEvent("Team sync", tuesday);
+        await popover.editMenuButton.click();
+        await expect(popover.editModeOptions).toHaveText([
+          editModeLabels.occurrence,
+          editModeLabels.series,
+        ]);
+        return popover;
+      },
+    );
+
+    await story.step(
+      'Choose "Edit entire series" and change the title to "Daily sync"',
+      async () => {
+        await popover.startEditing("series");
+        await expect(popover.editModeHint).toHaveText(editModeHints.series);
+        await popover.title.fill("Daily sync");
+      },
+    );
+
+    await story.step(
+      'Click "Update" and close the popover — Tuesday to Friday are "Daily sync"; Monday stays deleted',
+      async () => {
+        await popover.updateButton.click();
+        await expect(popover.editMenuButton).toBeVisible();
+        await popover.close();
+        await expect(calendar.event("Daily sync")).toHaveCount(4);
+        await expect(calendar.event("Team sync")).toHaveCount(0);
+        await expect(calendar.event("Daily sync", monday)).toHaveCount(0);
+      },
+    );
+
+    // The series got the new title and still starts on Monday, which stays
+    // deleted
+    const stored = await caldav.findEvents("Daily sync");
+    expect(stored).toHaveLength(1);
+    expect(stored[0]).toContain(
+      `DTSTART;TZID=Europe/Berlin:${icalDate(monday)}T140000`,
+    );
+    expect(stored[0]).toMatch(/^RRULE:FREQ=DAILY;COUNT=5\r?$/m);
+    expect(stored[0]).toMatch(
+      new RegExp(`^EXDATE[^:\\n]*:[^\\n]*${icalDate(monday)}T140000`, "m"),
+    );
   });
 });
