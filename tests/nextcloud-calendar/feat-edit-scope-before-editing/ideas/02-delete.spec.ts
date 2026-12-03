@@ -91,6 +91,67 @@ test.describe("02 Delete", () => {
     );
   });
 
+  // https://github.com/nextcloud/calendar/issues/8991: "Delete this
+  // occurrence" was missing on the first occurrence, and again on the next one
+  // once the first was deleted
+  test('With Monday deleted, delete Tuesday, now the first occurrence, with "Delete this occurrence" — only Tuesday disappears', async ({
+    caldav,
+    calendar,
+    story,
+  }) => {
+    // Every day from Monday to Friday this week; Monday's occurrence was
+    // deleted, e.g. by another client
+    const monday = thisWeek("monday");
+    const tuesday = thisWeek("tuesday");
+    await caldav.putEvent(
+      vevent({
+        summary: "Team sync",
+        date: monday,
+        from: "14:00",
+        to: "15:00",
+        rrule: "FREQ=DAILY;COUNT=5",
+        deletedOccurrences: [monday],
+      }),
+    );
+
+    const popover = await story.step(
+      'Open Tuesday\'s "Team sync", now the first occurrence, and click "Actions" — it offers "Delete this occurrence"',
+      async () => {
+        await calendar.goto("timeGridWeek", tuesday);
+        await expect(calendar.event("Team sync")).toHaveCount(4);
+        const popover = await calendar.openEvent("Team sync", tuesday);
+        await popover.actionsButton.click();
+        await expect(
+          popover.actionsMenuItems.filter({ hasText: deleteLabels.occurrence }),
+        ).toBeVisible();
+        return popover;
+      },
+    );
+
+    await story.step(
+      'Click "Delete this occurrence" — only Tuesday disappears; Wednesday to Friday remain',
+      async () => {
+        await popover.chooseDelete("occurrence");
+        await expect(popover.root).toBeHidden();
+        await expect(calendar.event("Team sync", tuesday)).toHaveCount(0);
+        await expect(calendar.event("Team sync")).toHaveCount(3);
+      },
+    );
+
+    // The series is unchanged, with Monday and Tuesday deleted
+    const stored = await caldav.findEvents("Team sync");
+    expect(stored).toHaveLength(1);
+    expect(stored[0]).toContain(
+      `DTSTART;TZID=Europe/Berlin:${icalDate(monday)}T140000`,
+    );
+    expect(stored[0]).toMatch(/^RRULE:FREQ=DAILY;COUNT=5\r?$/m);
+    for (const date of [monday, tuesday]) {
+      expect(stored[0]).toMatch(
+        new RegExp(`^EXDATE[^:\\n]*:[^\\n]*${icalDate(date)}T140000`, "m"),
+      );
+    }
+  });
+
   test('Delete the last remaining occurrence with "Delete this occurrence" — the event is deleted', async ({
     caldav,
     calendar,
