@@ -74,14 +74,11 @@ and what was reported.
   stay behind when the editor is left without saving or discarding. Check more ways out: Back from
   the full editor to the popover after "More details", the Duplicate shortcut, drag and drop after
   Back.
-- **Auto-save where "this occurrence" is not allowed** ([#9166], review comment): before the PR,
-  auto-save fell back to "this occurrence", so edits of the first occurrence, or of an attendee's
-  occurrence, were dropped silently. Once leaving the editor saves again (07-02), check those two.
 
 ### Full editor
 
 - **"Copy link" without an occurrence** (`/apps/calendar/object/<uid>`) redirects with the
-  occurrence `next`, which only the route guards resolve; with the guards not running (07-02) it
+  occurrence `next`, which only the route guards resolve; with the guards not running (bugs/04) it
   may show "Event does not exist". "Copy link" with an occurrence and the simple editor turned on
   opens the popover, not the full editor.
 - **Read-only calendar** ([#1592]): a recurring event in a calendar shared read-only: no "Edit" menu

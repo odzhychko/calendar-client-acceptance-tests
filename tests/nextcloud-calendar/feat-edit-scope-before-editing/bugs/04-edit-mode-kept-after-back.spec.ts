@@ -13,8 +13,9 @@ import { editModeHints } from "../../pages/EventPopover.ts";
 // src/store/calendarObjectInstance.js) until an event is loaded
 // (setCalendarObjectInstanceForExistingEvent) or the editor closes through
 // closeEditor (resetCalendarObjectInstanceObjectIdAndRecurrenceId). Back does
-// neither: the editor's route guards do not run (see 07-02), and
-// beforeRouteLeave would only save. Opening the same occurrence again,
+// neither: the editor's route guards (src/mixins/EditorMixin.js) do not run,
+// as Vue Router does not read guards from mixins, and beforeRouteLeave would
+// only save. Opening the same occurrence again,
 // getCalendarObjectInstanceByObjectIdAndRecurrenceId returns early, as the
 // object and recurrence-id did not change, so the old mode stays and
 // beginEdit throws. Changes made before Back show up again too.

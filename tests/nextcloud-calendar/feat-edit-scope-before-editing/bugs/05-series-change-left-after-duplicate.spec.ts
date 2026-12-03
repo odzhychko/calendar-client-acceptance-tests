@@ -13,7 +13,7 @@ import { expect, test } from "../../fixtures.ts";
 // stored data (cancel in src/mixins/EditorMixin.js), but leaving the editor
 // any other way leaves the change in it. "Duplicate" (duplicateEvent) is one
 // way: the popover switches to the unsaved copy, and discarding the copy
-// resets the copy, not the series. Leaving with Back (see 07-02) is another.
+// resets the copy, not the series. Leaving with Back is another.
 // Opening another occurrence then shows the abandoned change, and saving it
 // writes the whole calendar object, abandoned change included.
 //

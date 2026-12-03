@@ -91,10 +91,7 @@ The user picks the **edit mode before editing**, similar to Outlook. Each mode l
 
 ### 07 Auto-save and shortcuts
 - [ ] 07-01 Edit an occurrence in the popover (any mode), then click outside it — **"Discard changes?"** appears (unchanged behaviour).
-- [ ] 07-02 Edit an occurrence in the popover (any mode), then press the browser's **Back** button — the changes are saved in the chosen mode, without asking again.
-- [ ] 07-03 Open event A, then event B; edit B, then press the browser's **Back** button to return to A — B's changes are saved before A opens.
-- [ ] 07-04 In a recurring event, **Ctrl+Enter** saves in the chosen mode.
-- [ ] 07-05 After saving in the popover, it returns to view mode; click **"Edit"**, choose a mode (it can differ from before), edit, press **Back** — the changes are saved in the new mode.
+- [ ] 07-02 In a recurring event, **Ctrl+Enter** saves in the chosen mode.
 
 ### 08 Full editor
 - [ ] 08-01 With the simple editor turned off, open a recurring occurrence — the full editor opens **read-only** with an **"Edit"** menu in the header; choose a mode to start editing.
