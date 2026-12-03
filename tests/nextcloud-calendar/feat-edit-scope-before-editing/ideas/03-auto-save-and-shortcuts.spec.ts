@@ -123,4 +123,160 @@ test.describe("03 Auto-save and shortcuts", () => {
       expect(exceptions[0]).toContain("SUMMARY:Team sync (remote)");
     },
   );
+
+  // https://github.com/nextcloud/calendar/issues/8667: after "Update this and
+  // all future" in the popover, closing it asked "Discard changes?" although
+  // everything was saved
+  test('"This and future": change the title and click "Update" — the popover closes without asking "Discard changes?"', async ({
+    caldav,
+    calendar,
+    story,
+  }) => {
+    // Every day from Monday to Friday this week
+    const wednesday = thisWeek("wednesday");
+    await caldav.putEvent(
+      vevent({
+        summary: "Team sync",
+        date: thisWeek("monday"),
+        from: "14:00",
+        to: "15:00",
+        rrule: "FREQ=DAILY;COUNT=5",
+      }),
+    );
+
+    const popover = await story.step(
+      'Open Wednesday\'s "Team sync", choose "Edit this and future occurrences" and change the title to "Team sync (new format)"',
+      async () => {
+        await calendar.goto("timeGridWeek", wednesday);
+        const popover = await calendar.openEvent("Team sync", wednesday);
+        await popover.startEditing("future");
+        await popover.title.fill("Team sync (new format)");
+        return popover;
+      },
+    );
+
+    await story.step(
+      'Click "Update" — the popover closes without asking "Discard changes?"; Wednesday to Friday show "Team sync (new format)"',
+      async () => {
+        await popover.updateButton.click();
+        await expect(popover.root).toBeHidden();
+        await expect(popover.discardChangesDialog).toBeHidden();
+        await expect(calendar.event("Team sync (new format)")).toHaveCount(3);
+        await expect(calendar.event("Team sync")).toHaveCount(2);
+      },
+    );
+
+    // Split: the new series starts on Wednesday
+    const split = await caldav.findEvents("Team sync (new format)");
+    expect(split).toHaveLength(1);
+    expect(split[0]).toContain(
+      `DTSTART;TZID=Europe/Berlin:${icalDate(wednesday)}T140000`,
+    );
+  });
+
+  test('"This occurrence": change the title, click "Update", then close the popover — no "Discard changes?"', async ({
+    caldav,
+    calendar,
+    story,
+  }) => {
+    // Every day from Monday to Friday this week
+    const wednesday = thisWeek("wednesday");
+    await caldav.putEvent(
+      vevent({
+        summary: "Team sync",
+        date: thisWeek("monday"),
+        from: "14:00",
+        to: "15:00",
+        rrule: "FREQ=DAILY;COUNT=5",
+      }),
+    );
+
+    const popover = await story.step(
+      'Open Wednesday\'s "Team sync", choose "Edit this occurrence" and change the title to "Team sync (Wednesday)"',
+      async () => {
+        await calendar.goto("timeGridWeek", wednesday);
+        const popover = await calendar.openEvent("Team sync", wednesday);
+        await popover.startEditing("occurrence");
+        await popover.title.fill("Team sync (Wednesday)");
+        return popover;
+      },
+    );
+
+    await story.step(
+      'Click "Update" — the popover shows "Team sync (Wednesday)" again, with "Edit"',
+      async () => {
+        await popover.updateButton.click();
+        await expect(popover.editMenuButton).toBeVisible();
+        await expect(
+          calendar.event("Team sync (Wednesday)", wednesday),
+        ).toBeVisible();
+      },
+    );
+
+    await story.step(
+      'Click "Close" — the popover closes without asking "Discard changes?"',
+      async () => {
+        await popover.closeButton.click();
+        await expect(popover.root).toBeHidden();
+        await expect(popover.discardChangesDialog).toBeHidden();
+      },
+    );
+
+    const stored = await caldav.findEvents("Team sync");
+    expect(stored).toHaveLength(1);
+    const { exceptions } = splitEvent(stored[0]);
+    expect(exceptions).toHaveLength(1);
+    expect(exceptions[0]).toContain("SUMMARY:Team sync (Wednesday)");
+  });
+
+  test('"Entire series": change the title, click "Update", then close the popover — no "Discard changes?"', async ({
+    caldav,
+    calendar,
+    story,
+  }) => {
+    // Every day from Monday to Friday this week
+    const wednesday = thisWeek("wednesday");
+    await caldav.putEvent(
+      vevent({
+        summary: "Team sync",
+        date: thisWeek("monday"),
+        from: "14:00",
+        to: "15:00",
+        rrule: "FREQ=DAILY;COUNT=5",
+      }),
+    );
+
+    const popover = await story.step(
+      'Open Wednesday\'s "Team sync", choose "Edit entire series" and change the title to "Daily sync"',
+      async () => {
+        await calendar.goto("timeGridWeek", wednesday);
+        const popover = await calendar.openEvent("Team sync", wednesday);
+        await popover.startEditing("series");
+        await popover.title.fill("Daily sync");
+        return popover;
+      },
+    );
+
+    await story.step(
+      'Click "Update" — the popover shows Wednesday\'s "Daily sync" again, with "Edit"; every day is "Daily sync"',
+      async () => {
+        await popover.updateButton.click();
+        await expect(popover.editMenuButton).toBeVisible();
+        await expect(calendar.event("Daily sync")).toHaveCount(5);
+      },
+    );
+
+    await story.step(
+      'Click "Close" — the popover closes without asking "Discard changes?"',
+      async () => {
+        await popover.closeButton.click();
+        await expect(popover.root).toBeHidden();
+        await expect(popover.discardChangesDialog).toBeHidden();
+      },
+    );
+
+    const stored = await caldav.findEvents("Daily sync");
+    expect(stored).toHaveLength(1);
+    expect(splitEvent(stored[0]).exceptions).toHaveLength(0);
+  });
 });

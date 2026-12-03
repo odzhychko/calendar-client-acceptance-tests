@@ -59,12 +59,6 @@ and what was reported.
   the status to "Cancelled", in "this occurrence": only that occurrence changes. A cancelled
   occurrence was reported to cancel the whole series in attendees' calendars.
 
-### This and future
-
-- **Close the popover after saving** ([#8667]): after "Update this and all future", clicking outside
-  the popover asked "Discard changes?" although everything was saved. Check after saving in each
-  mode.
-
 ### Delete
 
 - **Trash bin**: a deleted series shows up there and can be restored with its exceptions.
@@ -149,6 +143,8 @@ and what was reported.
   deleting the first remaining one after the first was deleted: `ideas/02`.
 - [#6201], [#5602]: after deleting the first occurrence, the next one counts as the first ("this
   and future" is not offered there), and renaming the series from it works: `ideas/01`.
+- [#8667]: no "Discard changes?" when closing the popover after saving, in each mode: `ideas/03`
+  (after "this and future" the popover closes by itself).
 - [#3355], [#6873], [#7771]: updating, deleting and moving the entire series: 03-01, 03-05, 06-04.
 - [#3283], [#5110]: "this and future" on a series with a count: 05-01; with a deleted occurrence
   `bugs/03`.
