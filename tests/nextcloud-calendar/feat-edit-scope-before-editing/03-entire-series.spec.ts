@@ -5,15 +5,10 @@ import {
   thisWeek,
 } from "../../support/dates.ts";
 import { splitEvent, vevent } from "../../support/ical.ts";
-import { knownBug } from "../../support/known-bug.ts";
 import { expect, test } from "../fixtures.ts";
 import { editModeHints } from "../pages/EventPopover.ts";
 
 // All events are in the current week; times are in the browser's time zone.
-
-// 03-03 fails because of a bug in the PR: changing the time in "entire series"
-// leaves changed occurrences at their old RECURRENCE-ID, so saving asks to
-// remove them. Cause: see bugs/02-series-moved-to-another-time.spec.ts.
 
 test.describe("03 Entire series", () => {
   test('03-01 Open a middle occurrence, choose "entire series", change a non-date property (e.g. location), save — the change applies to the whole series', async ({
@@ -108,98 +103,91 @@ test.describe("03 Entire series", () => {
     );
   });
 
-  test(
-    '03-03 In "entire series", change the time, save — the whole series moves, past occurrences included, without any warning; an existing exception keeps its own time and title',
-    knownBug(
-      "branch",
-      "Moving a series to another time no longer moves its changed occurrences along, so saving asks to remove them (see bugs/02)",
-    ),
-    async ({ caldav, calendar, story }) => {
-      // Every day from Monday to Friday this week at 14:00; Thursday's
-      // occurrence was moved to 16:00 and renamed
-      const monday = thisWeek("monday");
-      const wednesday = thisWeek("wednesday");
-      const thursday = thisWeek("thursday");
-      await caldav.putEvent(
-        vevent({
-          summary: "Team sync",
-          date: monday,
-          from: "14:00",
-          to: "15:00",
-          rrule: "FREQ=DAILY;COUNT=5",
-          exceptions: [
-            {
-              occurrence: thursday,
-              from: "16:00",
-              to: "17:00",
-              summary: "Team sync (moved)",
-            },
-          ],
-        }),
-      );
+  test('03-03 In "entire series", change the time, save — the whole series moves, past occurrences included, without any warning; an existing exception keeps its own time and title', async ({
+    caldav,
+    calendar,
+    story,
+  }) => {
+    // Every day from Monday to Friday this week at 14:00; Thursday's
+    // occurrence was moved to 16:00 and renamed
+    const monday = thisWeek("monday");
+    const wednesday = thisWeek("wednesday");
+    const thursday = thisWeek("thursday");
+    await caldav.putEvent(
+      vevent({
+        summary: "Team sync",
+        date: monday,
+        from: "14:00",
+        to: "15:00",
+        rrule: "FREQ=DAILY;COUNT=5",
+        exceptions: [
+          {
+            occurrence: thursday,
+            from: "16:00",
+            to: "17:00",
+            summary: "Team sync (moved)",
+          },
+        ],
+      }),
+    );
 
-      const popover = await story.step(
-        'Open Wednesday\'s "Team sync" and choose "Edit entire series"',
-        async () => {
-          await calendar.goto("timeGridWeek", wednesday);
-          const popover = await calendar.openEvent("Team sync", wednesday);
-          await popover.startEditing("series");
-          return popover;
-        },
-      );
+    const popover = await story.step(
+      'Open Wednesday\'s "Team sync" and choose "Edit entire series"',
+      async () => {
+        await calendar.goto("timeGridWeek", wednesday);
+        const popover = await calendar.openEvent("Team sync", wednesday);
+        await popover.startEditing("series");
+        return popover;
+      },
+    );
 
-      await story.step("Change the start time to 10:00", async () => {
-        await popover.setStartTime("10:00");
-        await expect(popover.startTime).toHaveValue("10:00 AM");
-      });
+    await story.step("Change the start time to 10:00", async () => {
+      await popover.setStartTime("10:00");
+      await expect(popover.startTime).toHaveValue("10:00 AM");
+    });
 
-      await story.step(
-        'Click "Update" — it saves without any warning',
-        async () => {
-          await popover.updateButton.click();
-          // Either the warning shows up or the popover returns to view mode
-          await expect(
-            popover.removeModifiedOccurrencesDialog.or(popover.editMenuButton),
-          ).toBeVisible();
-          await expect(popover.removeModifiedOccurrencesDialog).toBeHidden();
-        },
-      );
+    await story.step(
+      'Click "Update" — it saves without any warning, and the popover closes',
+      async () => {
+        await popover.updateButton.click();
+        // The popover closes as the occurrence it was opened on (Wednesday
+        // at 14:00) moved; a warning would keep it open
+        await expect(popover.root).toBeHidden();
+        await expect(popover.removeModifiedOccurrencesDialog).toBeHidden();
+      },
+    );
 
-      await story.step(
-        'Close the popover — "Team sync" is at 10:00 every day, Monday included; Thursday\'s "Team sync (moved)" keeps 4:00 PM',
-        async () => {
-          await popover.close();
-          await expect(
-            calendar.event("Team sync", monday),
-          ).toHaveAccessibleName(
-            `Team sync, ${longDate(monday)} at 10:00 AM to 11:00 AM`,
-          );
-          await expect(
-            calendar.event("Team sync", wednesday),
-          ).toHaveAccessibleName(
-            `Team sync, ${longDate(wednesday)} at 10:00 AM to 11:00 AM`,
-          );
-          await expect(
-            calendar.event("Team sync (moved)", thursday),
-          ).toHaveAccessibleName(
-            `Team sync (moved), ${longDate(thursday)} at 4:00 PM to 5:00 PM`,
-          );
-        },
-      );
+    await story.step(
+      '"Team sync" is at 10:00 every day, Monday included; Thursday\'s "Team sync (moved)" keeps 4:00 PM',
+      async () => {
+        await expect(calendar.event("Team sync", monday)).toHaveAccessibleName(
+          `Team sync, ${longDate(monday)} at 10:00 AM to 11:00 AM`,
+        );
+        await expect(
+          calendar.event("Team sync", wednesday),
+        ).toHaveAccessibleName(
+          `Team sync, ${longDate(wednesday)} at 10:00 AM to 11:00 AM`,
+        );
+        await expect(
+          calendar.event("Team sync (moved)", thursday),
+        ).toHaveAccessibleName(
+          `Team sync (moved), ${longDate(thursday)} at 4:00 PM to 5:00 PM`,
+        );
+      },
+    );
 
-      const stored = await caldav.findEvents("Team sync");
-      expect(stored).toHaveLength(1);
-      const { series, exceptions } = splitEvent(stored[0]);
-      expect(series).toContain(
-        `DTSTART;TZID=Europe/Berlin:${icalDate(monday)}T100000`,
-      );
-      expect(exceptions).toHaveLength(1);
-      expect(exceptions[0]).toContain("SUMMARY:Team sync (moved)");
-      expect(exceptions[0]).toContain(
-        `DTSTART;TZID=Europe/Berlin:${icalDate(thursday)}T160000`,
-      );
-    },
-  );
+    const stored = await caldav.findEvents("Team sync");
+    expect(stored).toHaveLength(1);
+    const { series, exceptions } = splitEvent(stored[0]);
+    expect(series).toContain(
+      `DTSTART;TZID=Europe/Berlin:${icalDate(monday)}T100000`,
+    );
+    expect(exceptions).toHaveLength(1);
+    expect(exceptions[0]).toContain("SUMMARY:Team sync (moved)");
+    expect(exceptions[0]).toContain(
+      `DTSTART;TZID=Europe/Berlin:${icalDate(thursday)}T160000`,
+    );
+  });
 
   test('03-04 In "entire series", change the recurrence so an existing exception no longer fits — "Remove modified occurrences?" appears; Cancel keeps the editor open with nothing saved; Save removes the exception', async ({
     caldav,
