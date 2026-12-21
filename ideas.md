@@ -22,8 +22,6 @@ and what was reported.
   series' new time?
 - **Exception's own title after a series title change (03-06)**: currently kept (see
   `exploratory/01`); the PR lists "passing series changes on to exceptions" as a follow-up.
-- **Time zone change in "entire series"**: changes DTSTART in place like a time change, so it
-  probably has the same problems as `bugs/02`.
 - **End a series before the opened occurrence** ([#9147]): open today's occurrence of a series that
   started weeks ago, choose "entire series" and set "Ends on" to a day last week. The series should
   end there and the opened occurrence disappear; the popover should close without errors. The
@@ -72,8 +70,8 @@ and what was reported.
   arrows and other links cannot be clicked; check keyboard navigation and links from elsewhere.
 - **Other ways out of an edit** (`bugs/04`, `bugs/05`, both fixed on the branch): the edit mode and
   "entire series" changes stayed behind when the editor was left without saving or discarding.
-  Check that more ways out clean up too: Back from the full editor to the popover after "More
-  details", the Duplicate shortcut, drag and drop after Back.
+  Check that more ways out clean up too: the Duplicate shortcut, drag and drop after Back (Back
+  from the full editor to the popover after "More details" is in `bugs/04`).
 
 ### Full editor
 

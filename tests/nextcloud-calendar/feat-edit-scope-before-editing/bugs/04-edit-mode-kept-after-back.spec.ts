@@ -29,6 +29,11 @@ import { editModeHints } from "../../pages/EventPopover.ts";
 // early return and instead resets the store in beforeRouteLeave after saving.
 // That guard is in the mixin too, so it does not run on Back either, and the
 // bug is back.
+//
+// Back from the full editor to the popover after "More details" has the same
+// cause (second test): the popover opens in view mode for the same
+// occurrence, so the store keeps the full editor's mode and its unsaved
+// changes, which the popover shows as if they were saved.
 
 test.describe("04 Edit mode kept after Back", () => {
   test(
@@ -82,6 +87,67 @@ test.describe("04 Edit mode kept after Back", () => {
       );
 
       // Nothing was changed, so nothing was stored
+      const stored = await caldav.findEvents("Team sync");
+      expect(stored).toHaveLength(1);
+      expect(splitEvent(stored[0]).exceptions).toHaveLength(0);
+    },
+  );
+
+  test(
+    'Choose "Edit entire series" and rename it, click "More details", press Back — the popover shows "Team sync" and choosing a mode starts editing',
+    knownBug(
+      "branch",
+      "After leaving the editor with Back, the chosen edit mode stays, so the same occurrence cannot be edited again",
+    ),
+    async ({ caldav, calendar, story }) => {
+      // Every day from Monday to Friday this week
+      const wednesday = thisWeek("wednesday");
+      await caldav.putEvent(
+        vevent({
+          summary: "Team sync",
+          date: thisWeek("monday"),
+          from: "14:00",
+          to: "15:00",
+          rrule: "FREQ=DAILY;COUNT=5",
+        }),
+      );
+
+      const popover = await story.step(
+        'Open Wednesday\'s "Team sync", choose "Edit entire series", change the title to "Team sync (renamed)" and click "More details" — the full editor shows the new title',
+        async () => {
+          await calendar.goto("timeGridWeek", wednesday);
+          const popover = await calendar.openEvent("Team sync", wednesday);
+          await popover.startEditing("series");
+          await popover.title.fill("Team sync (renamed)");
+          const editor = await popover.moreDetails();
+          await expect(editor.title).toHaveValue("Team sync (renamed)");
+          return popover;
+        },
+      );
+
+      await story.step(
+        'Press the browser\'s Back button — the popover shows "Team sync", not the unsaved title',
+        async () => {
+          await calendar.back();
+          await expect(popover.editMenuButton).toBeVisible();
+          await expect(popover.root).toContainText("Team sync");
+          await expect(popover.root).not.toContainText("Team sync (renamed)");
+        },
+      );
+
+      await story.step(
+        'Choose "Edit this occurrence" — the popover is editing',
+        async () => {
+          await popover.chooseEditMode("occurrence");
+          await expect(popover.editModeHint).toHaveText(
+            editModeHints.occurrence,
+          );
+          await expect(popover.updateButton).toBeVisible();
+        },
+      );
+
+      // Back saves nothing
+      expect(await caldav.findEvents("Team sync (renamed)")).toHaveLength(0);
       const stored = await caldav.findEvents("Team sync");
       expect(stored).toHaveLength(1);
       expect(splitEvent(stored[0]).exceptions).toHaveLength(0);

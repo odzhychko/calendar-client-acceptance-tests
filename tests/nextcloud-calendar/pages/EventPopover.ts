@@ -64,6 +64,8 @@ export class EventPopover {
   readonly title: Locator;
   readonly startDate: Locator;
   readonly startTime: Locator;
+  /** e.g. "Change time zone (current: Europe/Berlin)": shows the time zone pickers */
+  readonly timeZoneButton: Locator;
   /** The location row: text in view mode */
   readonly location: Locator;
   /** The location field while editing */
@@ -116,6 +118,9 @@ export class EventPopover {
     this.title = this.root.getByRole("textbox", { name: "Title" });
     this.startDate = this.root.getByRole("textbox", { name: "Start date" });
     this.startTime = this.root.getByRole("textbox", { name: "Start time" });
+    this.timeZoneButton = this.root.getByRole("button", {
+      name: /^Change time zone/,
+    });
     this.location = this.root.locator(".event-popover__location-row");
     this.locationInput = this.location.getByRole("textbox", {
       name: "Location",
@@ -187,6 +192,21 @@ export class EventPopover {
   async setStartTime(time: string): Promise<void> {
     await this.startTime.fill(twelveHourTime(time));
     await this.startTime.press("Enter");
+  }
+
+  /**
+   * Set the start's time zone by its city, e.g. "London"; the end follows.
+   * The times stay the same, in the new time zone.
+   */
+  async setTimeZone(city: string): Promise<void> {
+    await this.timeZoneButton.click();
+    // One picker for the start, one for the end
+    const startTimeZone = this.root
+      .getByRole("combobox", { name: "Search for time zone" })
+      .first();
+    await startTimeZone.click();
+    await startTimeZone.pressSequentially(city);
+    await this.page.getByRole("option", { name: city, exact: true }).click();
   }
 
   /** Set the start date (YYYY-MM-DD); the end date keeps the duration */
