@@ -3,6 +3,18 @@ import { addDays, longDate, weeksBetween } from "../../support/dates.ts";
 import { EventEditor } from "./EventEditor.ts";
 import { EventPopover } from "./EventPopover.ts";
 
+/** An event as the grid shows it, read from its accessible name (see event()) */
+export interface ShownEvent {
+  title: string;
+  /** YYYY-MM-DD */
+  date: string;
+  /** HH:MM, 24 hours; undefined for an all-day event */
+  from?: string;
+  to?: string;
+  /** The accessible name, where it could not be read */
+  label?: string;
+}
+
 export type CalendarView =
   | "timeGridDay"
   | "timeGridWeek"
@@ -94,6 +106,16 @@ export class CalendarPage {
     return this.grid.locator(
       `.fc-event[aria-label^="${quote(title)}, "]${onDate}`,
     );
+  }
+
+  /** All events the grid shows, in no particular order */
+  async shownEvents(): Promise<ShownEvent[]> {
+    const labels = await this.grid
+      .locator(".fc-event[aria-label]")
+      .evaluateAll((events) =>
+        events.map((event) => event.getAttribute("aria-label") ?? ""),
+      );
+    return labels.map(shownEvent);
   }
 
   /**
@@ -259,4 +281,37 @@ export class CalendarPage {
     await popover.root.waitFor();
     return popover;
   }
+}
+
+/** "Wednesday, December 23, 2026" → "2026-12-23" */
+function isoDate(date: string): string | undefined {
+  const epoch = Date.parse(`${date.replace(/^\w+, /, "")} 12:00 UTC`);
+  return Number.isNaN(epoch)
+    ? undefined
+    : new Date(epoch).toISOString().slice(0, 10);
+}
+
+/** "4:00 PM" → "16:00" */
+function twentyFourHourTime(time: string): string | undefined {
+  const match = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/.exec(time.trim());
+  if (!match) return undefined;
+  const hours = (Number(match[1]) % 12) + (match[3] === "PM" ? 12 : 0);
+  return `${String(hours).padStart(2, "0")}:${match[2]}`;
+}
+
+/** An event's accessible name: "<title>, <long date> at <start> to <end>" or "<title>, All day: <long date>" */
+function shownEvent(label: string): ShownEvent {
+  const allDay = /^(.*), All day: (\w+, \w+ \d+, \d{4})$/.exec(label);
+  if (allDay) {
+    const date = isoDate(allDay[2]);
+    if (date) return { title: allDay[1], date };
+  }
+  const timed = /^(.*), (\w+, \w+ \d+, \d{4}) at (.+) to (.+)$/.exec(label);
+  if (timed) {
+    const date = isoDate(timed[2]);
+    const from = twentyFourHourTime(timed[3]);
+    const to = twentyFourHourTime(timed[4]);
+    if (date && from && to) return { title: timed[1], date, from, to };
+  }
+  return { title: label, date: "", label };
 }

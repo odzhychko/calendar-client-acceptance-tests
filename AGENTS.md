@@ -24,7 +24,8 @@ for how to run everything.
 - `scripts/publish-results.ts`: publishes the last run's `story-report/` to `docs/runs/<date>/`
   (its index page linking back to the overview) and regenerates the overview of all runs,
   `docs/index.html` (the site's start page) and `docs/README.md`
-- `ideas.md`: test cases to follow up later, per suite; add new ideas there while testing
+- `ideas.md`: test cases to follow up later, per suite; add new ideas there while testing. Ideas
+  for the DSL and the reports are in its last section
 - `docs/`: published test runs, served by GitHub Pages from `main` (`/docs`); old runs are kept
   as an archive. Only the GitHub workflow commits here (it is gitignored locally); never commit
   or edit `docs/` by hand
@@ -58,29 +59,40 @@ Reports: `story-report/README.md` (start here; markdown, for reading in an edito
 Tests follow Dave Farley's four layers:
 
 1. **Test cases**: the specs. They say what the user does and sees, in the language of the
-   domain, and call only the DSL (fixtures `server` and `app`).
-2. **DSL** (`tests/nextcloud-calendar/dsl/`): `Server` seeds events and reads back what the client
-   stored, as parsed `StoredEvent`s; `CalendarApp` is the week view (open, create, drag events,
-   assertions on the grid); `Popover` and `FullEditor` are the two editors. Dates are YYYY-MM-DD,
-   times HH:MM (24 hours) in the browser's time zone; the DSL formats them for the UI.
-   Every DSL method is a Playwright step (`dsl/step.ts`) titled in plain words: actions in the
-   imperative ('Click "Team sync" on Wed Dec 23'), checks as "Expect …".
+   domain, and call only the DSL (fixtures `server` and `user`): the two actors, the calendar
+   server and the person using the calendar app.
+2. **DSL** (`tests/nextcloud-calendar/dsl/`), in the words of the domain (`dsl/words.ts`):
+   `Server` seeds events and checks what the client stored; `CalendarUser` is the user in the week
+   view (open, create, drag events, what they see in the grid); `Popover` and `FullEditor` are the
+   two editors. Days are weekdays of the current week (`"wednesday"`, or `nextWeek("wednesday")`),
+   times `"14:00–15:00"` or `"all day"` in the browser's time zone, edit modes as the PR calls them
+   (`"this occurrence"`, `"this and future"`, `"entire series"`); the DSL translates them for the
+   drivers. Actions are verbs (`popover.edit("entire series")`), checks say what an actor sees or
+   has (`user.seesWeek(…)`, `popover.isClosed()`, `server.has(…)`). An action may wait for its
+   usual outcome (`popover.update()` waits until the popover closes; `clickUpdate()` does not, for
+   when a question is expected). Every DSL method is a Playwright
+   step (`dsl/step.ts`) titled in plain words: actions in the imperative ('Click "Team sync" on
+   Wed Dec 23'), checks with `check()` ('User sees "Team sync" on Mon Dec 21, 10:00–11:00').
 3. **Protocol drivers**: page objects (`tests/nextcloud-calendar/pages/`) hold all locators and UI
    interactions; `tests/support/caldav.ts` and `ical.ts` talk CalDAV and iCalendar.
 4. **System under test**: Nextcloud and the calendar app, in Docker.
 
-Specs never import page objects or build iCalendar text. When a spec needs something new, add a
-method to the DSL, built on the drivers.
+Specs never import page objects or build iCalendar text: they import only from `fixtures.ts`
+(ESLint enforces it). When a spec needs something new, add a method to the DSL, built on the
+drivers.
 
 - **Tests must read top to bottom without looking elsewhere.** Put each test's data inline
-  (`server.addEvent({ summary, date, from, to, rrule })`); do not share event definitions between tests.
-- **Dates are in the current week** (`thisWeek("monday")`, `addDays()` from `tests/support/dates.ts`)
-  so a manual tester can reproduce a test by opening the calendar's week view. Times are
-  wall-clock times in the browser's time zone.
+  (`server.addEvent("Team sync", { daily: "monday–friday", at: "14:00–15:00" })`);
+  do not share event definitions between tests.
+- **Days are in the current week** (`"monday"`) so a manual tester can reproduce a test by opening
+  the calendar's week view. Times are wall-clock times in the browser's time zone.
 - **Recurring events are daily by default**, e.g. Monday to Friday of the current week
-  (`rrule: "FREQ=DAILY;COUNT=5"`), so one screenshot of the week view shows the first, the
-  changed and the other occurrences. Use weekly events only where the weekday matters.
-  Pick one occurrence with its date: `app.openEvent("Team sync", wednesday)`.
+  (`daily: "monday–friday"`), so one screenshot of the week view shows the first, the changed
+  (`changed: { thursday: { at: "16:00–17:00", title: "…" } }`) and the deleted (`deleted: ["tuesday"]`)
+  occurrences. Use weekly events only where the weekday matters (`on`, `repeats`, `times` or
+  `until`). Pick one occurrence by its day: `user.openEvent("Team sync", "wednesday")`, or
+  `user.editEvent("Team sync", "wednesday", "this occurrence")` to open it and choose the mode in one
+  step.
 - **Page objects** prefer role-based locators.
 - **The DSL calls are the story.** Each UI action the spec calls is a step of the test's story,
   with a screenshot taken once its outcome shows (before the next action, or at the end); the
@@ -92,11 +104,19 @@ method to the DSL, built on the drivers.
   adds nothing).
 - **Seed data over CalDAV** (`server.addEvent()`) rather than through the UI under test, unless
   creating it is what the test is about.
-- **Verify results both in the UI and over CalDAV**: assert what the user sees (grid, popover),
-  then check the stored data: `await server.expectEvent("Team sync", { from: "10:00", … })`
-  (compared as `toMatchObject()`; use `expect.stringMatching()` etc. for parts of a value).
-  Match events by title (`server.expectEvent()`, `server.expectNoEvent()`), not by counting all events.
-- Each test gets a fresh user (`user` fixture, created and deleted through the provisioning API).
+- **Verify results both in the UI and over CalDAV**, in the same words as the seed. In the grid,
+  `user.seesWeek()` lists everything the shown week holds (days not given hold nothing):
+  `await user.seesWeek({ "monday–friday": "Team sync 14:00–15:00", wednesday: "Team sync with Anna 14:00–15:00" })`.
+  On the server, check a seeded event against its seed, giving only what changed:
+  `const teamSync = await server.addEvent(…)`, then
+  `await server.hasAsAdded(teamSync, { changed: { wednesday: { title: "Team sync with Anna" } } })`.
+  For other events (created in the UI, split off a series), `server.has(title, …)` checks only the
+  given properties (as `toMatchObject()`; `expect.anything()` etc. work for values):
+  `await server.has("Team sync", { daily: "wednesday–friday", at: "10:00" })`. In both, `changed`
+  and `deleted` list all changed and deleted occurrences. Match events by title or seed, not by
+  counting all events.
+- Each test gets a fresh Nextcloud account (`account` fixture, created and deleted through the
+  provisioning API).
 - Explore unknown UI with a throwaway spec that logs `ariaSnapshot()` before writing page objects;
   delete it afterwards.
 

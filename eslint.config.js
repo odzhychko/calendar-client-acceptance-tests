@@ -50,13 +50,41 @@ export default tseslint.config(
         { allowConditional: false, disallowFixme: false },
       ],
       "playwright/no-conditional-in-test": "error",
-      // The DSL's expect…() methods are assertions too
+      // The DSL's checks (user.sees(), server.has(), popover.isClosed(), …) are assertions too
       "playwright/expect-expect": [
         "warn",
-        { assertFunctionPatterns: ["^expect[A-Z]"] },
+        {
+          assertFunctionPatterns: [
+            "^(sees|seesTimes|doesNot[A-Z]|shows|offers|asks|has|is[A-Z])",
+          ],
+        },
       ],
       "playwright/no-raw-locators": "off",
       "playwright/prefer-web-first-assertions": "error",
+    },
+  },
+  {
+    // Specs call only the DSL, which the fixtures give them (see AGENTS.md)
+    files: ["tests/**/*.spec.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["**/dsl/**", "**/pages/**", "**/support/**"],
+              message:
+                "Specs call only the DSL: import from the fixtures, and add what is missing to the DSL",
+            },
+          ],
+          paths: [
+            {
+              name: "@playwright/test",
+              message: "Import test and expect from the fixtures",
+            },
+          ],
+        },
+      ],
     },
   },
   {

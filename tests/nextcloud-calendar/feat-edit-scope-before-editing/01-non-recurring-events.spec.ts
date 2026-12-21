@@ -1,4 +1,3 @@
-import { thisWeek } from "../../support/dates.ts";
 import { test } from "../fixtures.ts";
 
 // All events are in the current week; times are in the browser's time zone.
@@ -6,134 +5,110 @@ import { test } from "../fixtures.ts";
 test.describe("01 Non-recurring events", () => {
   test("01-01 Create a new event and save it — it appears correctly on the grid", async ({
     server,
-    app,
+    user,
   }) => {
-    const wednesday = thisWeek("wednesday");
-
     // Click this Wednesday at 11:00 — the editor for a new event opens
-    await app.openWeek(wednesday);
-    const popover = await app.createEventAt(wednesday, "11:00");
-    await popover.expectEditing();
+    await user.openWeek("wednesday");
+    const popover = await user.createEventAt("wednesday", "11:00");
+    await popover.isEditing();
 
     await popover.setTitle("Lunch");
     await popover.save();
-    await popover.expectClosed();
+    await popover.isClosed();
 
-    await app.expectEvent("Lunch", wednesday, {
-      from: "11:00",
-      to: "11:30",
-    });
+    await user.seesWeek({ wednesday: "Lunch 11:00–11:30" });
 
-    await server.expectEvent("Lunch", {
-      date: wednesday,
-      from: "11:00",
-      endDate: wednesday,
-      to: "11:30",
+    await server.has("Lunch", {
+      on: "wednesday",
+      at: "11:00–11:30",
+      ends: undefined,
       timeZone: "Europe/Berlin",
     });
   });
 
   test('01-02 Open an existing non-recurring event — the popover shows a plain "Edit" button; edit the title and save — it updates correctly', async ({
     server,
-    app,
+    user,
   }) => {
-    const monday = thisWeek("monday");
-
-    await server.addEvent({
-      summary: "Dentist",
-      date: monday,
-      from: "10:00",
-      to: "11:00",
+    const dentist = await server.addEvent("Dentist", {
+      on: "monday",
+      at: "10:00–11:00",
     });
 
-    await app.openWeek(monday);
-    const popover = await app.openEvent("Dentist");
+    await user.openWeek("monday");
+    const popover = await user.openEvent("Dentist");
 
-    await popover.expectPlainEditButton();
+    await popover.hasPlainEditButton();
 
     // Click "Edit" — the editor opens directly
     await popover.edit();
-    await popover.expectEditing();
+    await popover.isEditing();
 
     // Change the title and click "Update" — the popover closes; the grid shows
     // the new title
     await popover.setTitle("Dentist appointment");
     await popover.update();
-    await popover.expectClosed();
-    await app.expectEvent("Dentist appointment");
+    await user.seesWeek({ monday: "Dentist appointment 10:00–11:00" });
 
     // The event itself was renamed, not replaced by a new one
-    await server.expectNoEvent("Dentist");
-    await server.expectEvent("Dentist appointment", {
-      summary: "Dentist appointment",
-    });
+    await server.hasNo("Dentist");
+    await server.hasAsAdded(dentist, { title: "Dentist appointment" });
   });
 
   test("01-03 Move a non-recurring event to a different calendar — it moves without duplicating", async ({
     server,
-    app,
+    user,
   }) => {
-    const monday = thisWeek("monday");
-
     await server.addCalendar("Work");
-    await server.addEvent({
-      summary: "Dentist",
-      date: monday,
-      from: "10:00",
-      to: "11:00",
+    await server.addEvent("Dentist", {
+      on: "monday",
+      at: "10:00–11:00",
       calendar: "Personal",
     });
 
-    await app.openWeek(monday);
-    const popover = await app.openEvent("Dentist");
-    await popover.expectCalendar("Personal");
+    await user.openWeek("monday");
+    const popover = await user.openEvent("Dentist");
+    await popover.showsCalendar("Personal");
     await popover.edit();
 
     await popover.setCalendar("Work");
-    await popover.expectCalendar("Work");
+    await popover.showsCalendar("Work");
 
     // Click "Update" — the popover closes; the grid shows the event once
     await popover.update();
-    await popover.expectClosed();
-    await app.expectEventCount("Dentist", 1);
+    await user.seesWeek({ monday: "Dentist 10:00–11:00" });
 
     // Open "Dentist" again — it is in "Work"
-    const again = await app.openEvent("Dentist");
-    await again.expectCalendar("Work");
+    const again = await user.openEvent("Dentist");
+    await again.showsCalendar("Work");
 
-    await server.expectNoEvent("Dentist", { calendar: "Personal" });
-    await server.expectEvent("Dentist", {}, { calendar: "Work" });
+    await server.hasNo("Dentist", { calendar: "Personal" });
+    await server.has(
+      "Dentist",
+      { on: "monday", at: "10:00–11:00" },
+      { calendar: "Work" },
+    );
   });
 
   test("01-04 Delete a non-recurring event — the single event disappears", async ({
     server,
-    app,
+    user,
   }) => {
-    const monday = thisWeek("monday");
-
-    await server.addEvent({
-      summary: "Dentist",
-      date: monday,
-      from: "10:00",
-      to: "11:00",
-    });
-    await server.addEvent({
-      summary: "Gym",
-      date: thisWeek("tuesday"),
-      from: "18:00",
-      to: "19:00",
+    await server.addEvent("Dentist", { on: "monday", at: "10:00–11:00" });
+    const gym = await server.addEvent("Gym", {
+      on: "tuesday",
+      at: "18:00–19:00",
     });
 
-    await app.openWeek(monday);
-    const popover = await app.openEvent("Dentist");
+    await user.openWeek("monday");
+    const popover = await user.openEvent("Dentist");
 
     await popover.delete();
-    await popover.expectClosed();
+    await popover.isClosed();
 
-    await app.expectNoEvent("Dentist");
-    await app.expectEvent("Gym");
+    await user.seesWeek({ tuesday: "Gym 18:00–19:00" });
 
-    await server.expectNoEvent("Dentist");
-    await server.expectEvent("Gym", {});
+    await server.hasNo("Dentist");
+    await server.hasAsAdded(gym);
   });
 });

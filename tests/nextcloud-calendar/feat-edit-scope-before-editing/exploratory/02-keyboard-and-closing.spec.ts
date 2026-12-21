@@ -1,4 +1,3 @@
-import { thisWeek } from "../../../support/dates.ts";
 import { test } from "../../fixtures.ts";
 
 // Exploratory session. Charter: close the popover with Escape in each of its
@@ -15,57 +14,62 @@ import { test } from "../../fixtures.ts";
 test.describe("02 Keyboard and closing", () => {
   test("Close the popover with Escape while choosing a mode and while editing", async ({
     server,
-    app,
+    user,
   }) => {
-    // Every day from Monday to Friday this week
-    const wednesday = thisWeek("wednesday");
-    await server.addEvent({
-      summary: "Team sync",
-      date: thisWeek("monday"),
-      from: "14:00",
-      to: "15:00",
-      rrule: "FREQ=DAILY;COUNT=5",
+    const teamSync = await server.addEvent("Team sync", {
+      daily: "monday–friday",
+      at: "14:00–15:00",
     });
 
     // Open Wednesday's "Team sync" and click "Edit" — the mode menu opens
-    await app.openWeek(wednesday);
-    const popover = await app.openEvent("Team sync", wednesday);
+    await user.openWeek("wednesday");
+    const popover = await user.openEvent("Team sync", "wednesday");
     await popover.openEditMenu();
-    await popover.expectEditModeChoices(["occurrence", "future", "series"]);
+    await popover.offersEditModes([
+      "this occurrence",
+      "this and future",
+      "entire series",
+    ]);
 
     // Press Escape — the menu and the whole popover close
-    await app.pressEscape();
-    await popover.expectClosed();
+    await user.pressEscape();
+    await popover.isClosed();
 
     // Open it again and choose "Edit this occurrence" — the cursor is in the
     // title; press Escape — nothing happens
-    await app.openEvent("Team sync", wednesday);
-    await popover.edit("occurrence");
-    await popover.expectTitleFocused();
-    await app.pressEscape();
-    await popover.expectEditMode("occurrence");
+    const occurrence = await user.editEvent(
+      "Team sync",
+      "wednesday",
+      "this occurrence",
+    );
+    await occurrence.hasTitleFocused();
+    await user.pressEscape();
+    await occurrence.showsEditMode("this occurrence");
 
     // Click the mode hint, so the cursor leaves the title, and press Escape —
     // without changes, the popover closes
-    await popover.clickEditModeHint();
-    await app.pressEscape();
-    await popover.expectClosed();
+    await occurrence.clickEditModeHint();
+    await user.pressEscape();
+    await occurrence.isClosed();
 
     // Open it again, choose "Edit entire series", change the title to "Weekly
     // sync", click the mode hint and press Escape — "Discard changes?" appears
-    await app.openEvent("Team sync", wednesday);
-    await popover.edit("series");
-    await popover.setTitle("Weekly sync");
-    await popover.clickEditModeHint();
-    await app.pressEscape();
-    await popover.expectAskedToDiscardChanges();
+    const series = await user.editEvent(
+      "Team sync",
+      "wednesday",
+      "entire series",
+    );
+    await series.setTitle("Weekly sync");
+    await series.clickEditModeHint();
+    await user.pressEscape();
+    await series.asksToDiscardChanges();
 
     // Click "Discard" — the popover closes, every day still shows "Team sync"
-    await popover.discardChanges();
-    await popover.expectClosed();
-    await app.expectEventCount("Team sync", 5);
+    await series.discardChanges();
+    await series.isClosed();
+    await user.seesWeek({ "monday–friday": "Team sync 14:00–15:00" });
 
-    await server.expectNoEvent("Weekly sync");
-    await server.expectEvent("Team sync", { exceptions: [] });
+    await server.hasNo("Weekly sync");
+    await server.hasAsAdded(teamSync);
   });
 });

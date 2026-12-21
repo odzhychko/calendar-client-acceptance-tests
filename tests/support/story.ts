@@ -3,6 +3,9 @@ import { test, type Page, type TestInfo } from "@playwright/test";
 /** Name prefix of the screenshots that make up a test's story, see story-reporter.ts */
 export const STORY_ATTACHMENT_PREFIX = "story ";
 
+/** Title prefix of the steps that check something; the reporter shows a check mark instead */
+export const CHECK_PREFIX = "Check: ";
+
 interface Screenshots {
   count: number;
   /** The last UI action, whose screenshot is still to be taken */

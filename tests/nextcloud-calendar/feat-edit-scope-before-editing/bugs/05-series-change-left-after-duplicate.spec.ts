@@ -1,4 +1,3 @@
-import { thisWeek } from "../../../support/dates.ts";
 import { test } from "../../fixtures.ts";
 
 // Bug: a change made in "entire series" and then abandoned stays in the
@@ -26,56 +25,49 @@ import { test } from "../../fixtures.ts";
 test.describe("05 Series change left after Duplicate", () => {
   test('Rename the series in "entire series", duplicate it and discard the copy, then change Thursday — the series keeps its title', async ({
     server,
-    app,
+    user,
   }) => {
-    // Every day from Monday to Friday this week
-    const wednesday = thisWeek("wednesday");
-    const thursday = thisWeek("thursday");
-    await server.addEvent({
-      summary: "Team sync",
-      date: thisWeek("monday"),
-      from: "14:00",
-      to: "15:00",
-      rrule: "FREQ=DAILY;COUNT=5",
+    const teamSync = await server.addEvent("Team sync", {
+      daily: "monday–friday",
+      at: "14:00–15:00",
     });
 
-    await app.openWeek(wednesday);
-    const popover = await app.openEvent("Team sync", wednesday);
-    await popover.edit("series");
+    await user.openWeek("wednesday");
+    const popover = await user.editEvent(
+      "Team sync",
+      "wednesday",
+      "entire series",
+    );
     await popover.setTitle("Team sync (renamed)");
 
     // Click "Actions" › "Duplicate" — the popover shows an unsaved copy, "Team
     // sync (renamed)"
     await popover.duplicate();
-    await popover.expectSaveButton();
-    await popover.expectTitle("Team sync (renamed)");
+    await popover.hasSaveButton();
+    await popover.showsTitle("Team sync (renamed)");
 
     // Click outside the popover and discard the copy — every day still shows
     // "Team sync"
     await popover.clickOutside();
     await popover.discardChanges();
-    await popover.expectClosed();
-    await app.expectEventCount("Team sync", 5);
+    await popover.isClosed();
+    await user.seesTimes("Team sync", 5);
 
-    const thursdayPopover = await app.openEvent("Team sync", thursday);
-    await thursdayPopover.edit("occurrence");
+    const thursdayPopover = await user.editEvent(
+      "Team sync",
+      "thursday",
+      "this occurrence",
+    );
     await thursdayPopover.setLocation("Room 2");
 
     // Click "Update" — the popover closes; only Thursday changes; every day is
     // still called "Team sync"
     await thursdayPopover.update();
-    await thursdayPopover.expectClosed();
-    await app.expectNoEvent("Team sync (renamed)");
-    await app.expectEventCount("Team sync", 5);
-    await app.expectEvent("Team sync", thursday, {
-      from: "14:00",
-      to: "15:00",
-    });
+    await user.seesWeek({ "monday–friday": "Team sync 14:00–15:00" });
 
     // The series keeps its title; Thursday got the location
-    await server.expectEvent("Team sync", {
-      summary: "Team sync",
-      exceptions: [{ summary: "Team sync", location: "Room 2" }],
+    await server.hasAsAdded(teamSync, {
+      changed: { thursday: { title: "Team sync", location: "Room 2" } },
     });
   });
 });

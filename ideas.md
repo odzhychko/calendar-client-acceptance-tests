@@ -1,6 +1,7 @@
 # Ideas for further tests
 
-Cases to follow up later: from testing, and from the issue trackers of the systems under test.
+Cases to follow up later: from testing, and from the issue trackers of the systems under test. Ideas
+for the tests themselves (DSL, reports) are at the end.
 
 ## Nextcloud Calendar: feat/edit-scope-before-editing
 
@@ -155,6 +156,23 @@ Not about editing; for a suite on displaying events: [#3673] (EXDATE as a DATE i
 series), [#5787] (two-day all-day series with an EXDATE shown twice), [#8304] (EXDATE not always
 respected), [#2850] (series that ends before its start not shown), [#6230] (past-event styling on
 recurring events), [#8343] (no occurrences after 2038).
+
+## The tests themselves
+
+Ideas for the DSL and the reports, not tests of a system under test.
+
+- **One test per edit mode** where a checklist item is the same for each mode: e.g. 02-04 repeats
+  one block for "this occurrence", "this and future" and "entire series". A loop over the modes that
+  registers one test per mode gives each mode its own story and keeps each test readable top to
+  bottom (the loop body is the whole test).
+- **A second user as an actor** for the attendee tests: today `09-attendee-view` and
+  `ideas/05-attendee-view` seed attendees as email addresses. `server.addUser("Anna")` could return
+  a second `CalendarUser`, so that a test checks what the invited person sees after the organizer
+  changes one occurrence (and what they can change).
+- **The stored week as text in the report**: `server.has()` and `server.hasAsAdded()` could render
+  the stored series as a small table of the week next to the screenshot (occurrences, changed ✎,
+  deleted ✕), so that what the server holds and what the grid shows can be compared at a glance;
+  that is where the known bugs differ.
 
 [#1592]: https://github.com/nextcloud/calendar/issues/1592
 [#2587]: https://github.com/nextcloud/calendar/issues/2587

@@ -1,6 +1,4 @@
-import { thisWeek } from "../../../support/dates.ts";
-import { knownBug } from "../../../support/known-bug.ts";
-import { expect, test } from "../../fixtures.ts";
+import { knownBug, test } from "../../fixtures.ts";
 
 // Bug: changing the time zone of a series in "entire series" leaves what
 // refers to its occurrences at the old time, like bugs/02 did for a new time.
@@ -31,63 +29,51 @@ test.describe("08 Series moved to another time zone", () => {
       "branch",
       "Changing the time zone of a series does not move its changed occurrences along, so saving asks to remove them",
     ),
-    async ({ server, app }) => {
-      // Every day from Monday to Friday this week at 14:00 Berlin time;
-      // Thursday's occurrence was moved to 16:00 and renamed
-      const monday = thisWeek("monday");
-      const wednesday = thisWeek("wednesday");
-      const thursday = thisWeek("thursday");
-      await server.addEvent({
-        summary: "Team sync",
-        date: monday,
-        from: "14:00",
-        to: "15:00",
-        rrule: "FREQ=DAILY;COUNT=5",
-        exceptions: [
-          {
-            occurrence: thursday,
-            from: "16:00",
-            to: "17:00",
-            summary: "Team sync (moved)",
-          },
-        ],
+    async ({ server, user }) => {
+      // At 14:00 Berlin time
+      const teamSync = await server.addEvent("Team sync", {
+        daily: "monday–friday",
+        at: "14:00–15:00",
+        changed: {
+          thursday: { at: "16:00–17:00", title: "Team sync (moved)" },
+        },
       });
 
       // Open Wednesday's "Team sync", choose "Edit entire series" and change
       // the time zone to London — the time stays 2:00 PM
-      await app.openWeek(wednesday);
-      const popover = await app.openEvent("Team sync", wednesday);
-      await popover.edit("series");
+      await user.openWeek("wednesday");
+      const popover = await user.editEvent(
+        "Team sync",
+        "wednesday",
+        "entire series",
+      );
       await popover.setTimeZone("London");
-      await popover.expectStartTime("14:00");
+      await popover.showsStartTime("14:00");
 
       // Click "Update" — it saves without asking to remove changed occurrences,
-      // and the popover closes
-      await popover.update();
-      // The question would keep the popover open
-      await popover.expectClosed();
-      await popover.expectNotAskedToRemoveModifiedOccurrences();
+      // and the popover closes; the question would keep it open
+      await popover.clickUpdate();
+      await popover.isClosed();
+      await popover.doesNotAskToRemoveModifiedOccurrences();
 
       // "Team sync" is at 3:00 PM Berlin time (2:00 PM in London); Thursday's
       // "Team sync (moved)" keeps 4:00 PM
-      await app.expectEvent("Team sync", monday, {
-        from: "15:00",
-        to: "16:00",
+      await user.seesWeek({
+        "monday–friday": "Team sync 15:00–16:00",
+        thursday: "Team sync (moved) 16:00–17:00",
       });
-      await app.expectEvent("Team sync (moved)", thursday, {
-        from: "16:00",
-        to: "17:00",
-      });
-      await app.expectNoEvent("Team sync", thursday);
 
       // 14:00 London is 15:00 Berlin
-      await server.expectEvent("Team sync", {
-        date: monday,
-        from: "15:00",
+      await server.hasAsAdded(teamSync, {
+        at: "15:00–16:00",
         timeZone: "Europe/London",
-        exceptions: [
-          { summary: "Team sync (moved)", date: thursday, from: "16:00" },
-        ],
+        changed: {
+          thursday: {
+            title: "Team sync (moved)",
+            on: "thursday",
+            at: "16:00–17:00",
+          },
+        },
       });
     },
   );
@@ -98,46 +84,36 @@ test.describe("08 Series moved to another time zone", () => {
       "base",
       "Changing the time zone of a series keeps its deleted occurrences (EXDATE) at the old time, so they come back",
     ),
-    async ({ server, app }) => {
-      // Every day from Monday to Friday this week at 14:00 Berlin time;
-      // Tuesday's occurrence was deleted
-      const monday = thisWeek("monday");
-      const tuesday = thisWeek("tuesday");
-      const wednesday = thisWeek("wednesday");
-      await server.addEvent({
-        summary: "Team sync",
-        date: monday,
-        from: "14:00",
-        to: "15:00",
-        rrule: "FREQ=DAILY;COUNT=5",
-        deletedOccurrences: [tuesday],
+    async ({ server, user }) => {
+      // At 14:00 Berlin time
+      const teamSync = await server.addEvent("Team sync", {
+        daily: "monday–friday",
+        at: "14:00–15:00",
+        deleted: ["tuesday"],
       });
 
-      await app.openWeek(wednesday);
-      await app.expectNoEvent("Team sync", tuesday);
-      const popover = await app.openEvent("Team sync", wednesday);
-      await popover.edit("series");
+      await user.openWeek("wednesday");
+      await user.doesNotSee("Team sync", "tuesday");
+      const popover = await user.editEvent(
+        "Team sync",
+        "wednesday",
+        "entire series",
+      );
       await popover.setTimeZone("London");
 
       // Click "Update" — the popover closes; "Team sync" is at 3:00 PM Berlin
       // time on four days; Tuesday stays free
       await popover.update();
-      await popover.expectClosed();
-      await app.expectEvent("Team sync", wednesday, {
-        from: "15:00",
-        to: "16:00",
+      await user.seesWeek({
+        "monday–friday": "Team sync 15:00–16:00",
+        tuesday: [],
       });
-      await app.expectNoEvent("Team sync", tuesday);
-      await app.expectEventCount("Team sync", 4);
 
       // The deleted occurrence moved along: 14:00 London is 15:00 Berlin
-      await server.expectEvent("Team sync", {
-        date: monday,
-        from: "15:00",
+      await server.hasAsAdded(teamSync, {
+        at: "15:00–16:00",
         timeZone: "Europe/London",
-        deletedOccurrences: expect.arrayContaining([
-          { date: tuesday, time: "15:00" },
-        ]),
+        deleted: ["tuesday 15:00"],
       });
     },
   );

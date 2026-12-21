@@ -1,4 +1,3 @@
-import { thisWeek } from "../../support/dates.ts";
 import { test } from "../fixtures.ts";
 
 // All events are in the current week; times are in the browser's time zone.
@@ -6,275 +5,228 @@ import { test } from "../fixtures.ts";
 test.describe("03 Entire series", () => {
   test('03-01 Open a middle occurrence, choose "entire series", change a non-date property (e.g. location), save — the change applies to the whole series', async ({
     server,
-    app,
+    user,
   }) => {
-    // Every day from Monday to Friday this week
-    const wednesday = thisWeek("wednesday");
-    await server.addEvent({
-      summary: "Team sync",
-      date: thisWeek("monday"),
-      from: "14:00",
-      to: "15:00",
-      rrule: "FREQ=DAILY;COUNT=5",
+    const teamSync = await server.addEvent("Team sync", {
+      daily: "monday–friday",
+      at: "14:00–15:00",
     });
 
-    await app.openWeek(wednesday);
-    const popover = await app.openEvent("Team sync", wednesday);
-    await popover.edit("series");
-    await popover.expectEditMode("series");
+    await user.openWeek("wednesday");
+    const popover = await user.editEvent(
+      "Team sync",
+      "wednesday",
+      "entire series",
+    );
+    await popover.showsEditMode("entire series");
 
     // Set the location "Room 1" and click "Update" — the popover closes
     await popover.setLocation("Room 1");
     await popover.update();
-    await popover.expectClosed();
 
     // Open Friday's "Team sync" — it has the location "Room 1"
-    const friday = await app.openEvent("Team sync", thisWeek("friday"));
-    await friday.expectLocation("Room 1");
+    const friday = await user.openEvent("Team sync", "friday");
+    await friday.showsLocation("Room 1");
 
-    await server.expectEvent("Team sync", {
-      location: "Room 1",
-      exceptions: [],
-    });
+    await server.hasAsAdded(teamSync, { location: "Room 1" });
   });
 
   test('03-02 Choose "entire series" — the editor shows the series\' first occurrence date, and the hint says dates refer to the first occurrence', async ({
     server,
-    app,
+    user,
   }) => {
-    // Every day from Monday to Friday this week
-    const monday = thisWeek("monday");
-    const wednesday = thisWeek("wednesday");
-    await server.addEvent({
-      summary: "Team sync",
-      date: monday,
-      from: "14:00",
-      to: "15:00",
-      rrule: "FREQ=DAILY;COUNT=5",
+    await server.addEvent("Team sync", {
+      daily: "monday–friday",
+      at: "14:00–15:00",
     });
 
-    await app.openWeek(wednesday);
-    const popover = await app.openEvent("Team sync", wednesday);
-
-    // Choose "Edit entire series" — the editor shows the first occurrence, on
-    // Monday, and says dates refer to it
-    await popover.edit("series");
-    await popover.expectStartDate(monday);
-    await popover.expectEditMode("series");
+    // Open Wednesday's "Team sync" and choose "Edit entire series" — the
+    // editor shows the first occurrence, on Monday, and says dates refer to it
+    await user.openWeek("wednesday");
+    const popover = await user.editEvent(
+      "Team sync",
+      "wednesday",
+      "entire series",
+    );
+    await popover.showsStartDate("monday");
+    await popover.showsEditMode("entire series");
   });
 
   test('03-03 In "entire series", change the time, save — the whole series moves, past occurrences included, without any warning; an existing exception keeps its own time and title', async ({
     server,
-    app,
+    user,
   }) => {
-    // Every day from Monday to Friday this week at 14:00; Thursday's
-    // occurrence was moved to 16:00 and renamed
-    const monday = thisWeek("monday");
-    const wednesday = thisWeek("wednesday");
-    const thursday = thisWeek("thursday");
-    await server.addEvent({
-      summary: "Team sync",
-      date: monday,
-      from: "14:00",
-      to: "15:00",
-      rrule: "FREQ=DAILY;COUNT=5",
-      exceptions: [
-        {
-          occurrence: thursday,
-          from: "16:00",
-          to: "17:00",
-          summary: "Team sync (moved)",
-        },
-      ],
+    const teamSync = await server.addEvent("Team sync", {
+      daily: "monday–friday",
+      at: "14:00–15:00",
+      changed: {
+        thursday: { at: "16:00–17:00", title: "Team sync (moved)" },
+      },
     });
 
-    await app.openWeek(wednesday);
-    const popover = await app.openEvent("Team sync", wednesday);
-    await popover.edit("series");
+    await user.openWeek("wednesday");
+    const popover = await user.editEvent(
+      "Team sync",
+      "wednesday",
+      "entire series",
+    );
 
     await popover.setStartTime("10:00");
-    await popover.expectStartTime("10:00");
+    await popover.showsStartTime("10:00");
 
-    // Click "Update" — it saves without any warning, and the popover closes
+    // Click "Update" — it saves without any warning: the popover closes as the
+    // occurrence it was opened on (Wednesday at 14:00) moved; a warning would
+    // keep it open
     await popover.update();
-    // The popover closes as the occurrence it was opened on (Wednesday
-    // at 14:00) moved; a warning would keep it open
-    await popover.expectClosed();
-    await popover.expectNotAskedToRemoveModifiedOccurrences();
+    await popover.doesNotAskToRemoveModifiedOccurrences();
 
     // "Team sync" is at 10:00 every day, Monday included; Thursday's "Team sync
     // (moved)" keeps 4:00 PM
-    await app.expectEvent("Team sync", monday, {
-      from: "10:00",
-      to: "11:00",
-    });
-    await app.expectEvent("Team sync", wednesday, {
-      from: "10:00",
-      to: "11:00",
-    });
-    await app.expectEvent("Team sync (moved)", thursday, {
-      from: "16:00",
-      to: "17:00",
+    await user.seesWeek({
+      "monday–friday": "Team sync 10:00–11:00",
+      thursday: "Team sync (moved) 16:00–17:00",
     });
 
-    await server.expectEvent("Team sync", {
-      date: monday,
-      from: "10:00",
-      timeZone: "Europe/Berlin",
-      exceptions: [
-        { summary: "Team sync (moved)", date: thursday, from: "16:00" },
-      ],
+    // Thursday's changed occurrence now replaces the occurrence at 10:00
+    await server.hasAsAdded(teamSync, {
+      at: "10:00–11:00",
+      changed: {
+        thursday: {
+          title: "Team sync (moved)",
+          on: "thursday",
+          at: "16:00–17:00",
+        },
+      },
     });
   });
 
   test('03-04 In "entire series", change the recurrence so an existing exception no longer fits — "Remove modified occurrences?" appears; Cancel keeps the editor open with nothing saved; Save removes the exception', async ({
     server,
-    app,
+    user,
   }) => {
-    // Every day from Monday to Friday this week at 14:00; Thursday's
-    // occurrence was moved to 16:00 and renamed
-    const monday = thisWeek("monday");
-    await server.addEvent({
-      summary: "Team sync",
-      date: monday,
-      from: "14:00",
-      to: "15:00",
-      rrule: "FREQ=DAILY;COUNT=5",
-      exceptions: [
-        {
-          occurrence: thisWeek("thursday"),
-          from: "16:00",
-          to: "17:00",
-          summary: "Team sync (moved)",
-        },
-      ],
+    const teamSync = await server.addEvent("Team sync", {
+      daily: "monday–friday",
+      at: "14:00–15:00",
+      changed: {
+        thursday: { at: "16:00–17:00", title: "Team sync (moved)" },
+      },
     });
 
     // Open Monday's "Team sync", the first occurrence, and choose "Edit entire
     // series"
-    await app.openWeek(monday);
-    const popover = await app.openEvent("Team sync", monday);
-    await popover.edit("series");
+    await user.openWeek("monday");
+    const popover = await user.editEvent(
+      "Team sync",
+      "monday",
+      "entire series",
+    );
 
     // Let the recurrence end after 2 occurrences — Thursday's modified
     // occurrence no longer fits
     await popover.endRecurrenceAfter(2);
-    await popover.expectRecurrence("2 times");
+    await popover.showsRecurrence("2 times");
 
     // Click "Update" — "Remove modified occurrences?" appears
-    await popover.update();
-    await popover.expectAskedToRemoveModifiedOccurrences(1);
+    await popover.clickUpdate();
+    await popover.asksToRemoveModifiedOccurrences(1);
 
-    // Click "Cancel" — the editor stays open with the changes
+    // Click "Cancel" — the editor stays open with the changes, nothing is saved
     await popover.cancelRemovingModifiedOccurrences();
-    await popover.expectUpdateButton();
-    await popover.expectRecurrence("2 times");
-
-    await server.expectEvent("Team sync", {
-      rrule: "FREQ=DAILY;COUNT=5",
-      exceptions: [{}],
-    });
+    await popover.hasUpdateButton();
+    await popover.showsRecurrence("2 times");
+    await server.hasAsAdded(teamSync);
 
     // Click "Update" again and confirm with "Save" — the popover closes
-    await popover.update();
+    await popover.clickUpdate();
     await popover.confirmRemovingModifiedOccurrences();
-    await popover.expectClosed();
+    await popover.isClosed();
 
     // "Team sync" is left on Monday and Tuesday; Thursday's "Team sync (moved)"
     // is gone
-    await app.expectEventCount("Team sync", 2);
-    await app.expectNoEvent("Team sync (moved)");
+    await user.seesWeek({ "monday–tuesday": "Team sync 14:00–15:00" });
 
-    await server.expectEvent("Team sync", {
-      rrule: "FREQ=DAILY;COUNT=2",
-      exceptions: [],
-    });
+    await server.hasAsAdded(teamSync, { daily: "monday–tuesday", changed: {} });
   });
 
   test('03-05 Move the series to another calendar in "entire series" — the whole series moves, no duplicates left behind', async ({
     server,
-    app,
+    user,
   }) => {
-    // Every day from Monday to Friday this week, in "Personal"; Thursday's
-    // occurrence was moved to 16:00
     await server.addCalendar("Work");
-    const wednesday = thisWeek("wednesday");
-    await server.addEvent({
-      summary: "Team sync",
-      date: thisWeek("monday"),
-      from: "14:00",
-      to: "15:00",
-      rrule: "FREQ=DAILY;COUNT=5",
-      exceptions: [
-        { occurrence: thisWeek("thursday"), from: "16:00", to: "17:00" },
-      ],
+    await server.addEvent("Team sync", {
+      daily: "monday–friday",
+      at: "14:00–15:00",
+      changed: { thursday: { at: "16:00–17:00" } },
       calendar: "Personal",
     });
 
-    await app.openWeek(wednesday);
-    const popover = await app.openEvent("Team sync", wednesday);
-    await popover.edit("series");
+    await user.openWeek("wednesday");
+    const popover = await user.editEvent(
+      "Team sync",
+      "wednesday",
+      "entire series",
+    );
 
     // Choose the calendar "Work" and click "Update" — the popover closes; "Team
-    // sync" shows once a day, five times
+    // sync" shows once a day
     await popover.setCalendar("Work");
     await popover.update();
-    await popover.expectClosed();
-    await app.expectEventCount("Team sync", 5);
+    await user.seesWeek({
+      "monday–friday": "Team sync 14:00–15:00",
+      thursday: "Team sync 16:00–17:00",
+    });
 
     // Open Wednesday's "Team sync" again — it is in "Work"
-    const again = await app.openEvent("Team sync", wednesday);
-    await again.expectCalendar("Work");
+    const again = await user.openEvent("Team sync", "wednesday");
+    await again.showsCalendar("Work");
 
-    await server.expectNoEvent("Team sync", { calendar: "Personal" });
-    await server.expectEvent(
+    await server.hasNo("Team sync", { calendar: "Personal" });
+    await server.has(
       "Team sync",
-      { rrule: "FREQ=DAILY;COUNT=5", exceptions: [{}] },
+      {
+        daily: "monday–friday",
+        at: "14:00–15:00",
+        changed: { thursday: { at: "16:00–17:00" } },
+      },
       { calendar: "Work" },
     );
   });
 
   test('03-06 Open an existing exception, choose "entire series", change the title, save — the series changes', async ({
     server,
-    app,
+    user,
   }) => {
-    // Every day from Monday to Friday this week at 14:00; Thursday's
-    // occurrence was moved to 16:00 and renamed
-    const thursday = thisWeek("thursday");
-    await server.addEvent({
-      summary: "Team sync",
-      date: thisWeek("monday"),
-      from: "14:00",
-      to: "15:00",
-      rrule: "FREQ=DAILY;COUNT=5",
-      exceptions: [
-        {
-          occurrence: thursday,
-          from: "16:00",
-          to: "17:00",
-          summary: "Team sync (moved)",
-        },
-      ],
+    const teamSync = await server.addEvent("Team sync", {
+      daily: "monday–friday",
+      at: "14:00–15:00",
+      changed: {
+        thursday: { at: "16:00–17:00", title: "Team sync (moved)" },
+      },
     });
 
     // Open Thursday's "Team sync (moved)" and choose "Edit entire series" — the
     // editor shows the series' title
-    await app.openWeek(thursday);
-    const popover = await app.openEvent("Team sync (moved)");
-    await popover.edit("series");
-    await popover.expectEditMode("series");
-    await popover.expectTitle("Team sync");
+    await user.openWeek("thursday");
+    const popover = await user.editEvent(
+      "Team sync (moved)",
+      "thursday",
+      "entire series",
+    );
+    await popover.showsEditMode("entire series");
+    await popover.showsTitle("Team sync");
 
     // Change the title to "Daily sync" and click "Update" — the popover closes
     await popover.setTitle("Daily sync");
     await popover.update();
-    await popover.expectClosed();
 
-    // Monday, Tuesday, Wednesday and Friday show "Daily sync"
-    await app.expectEventCount("Daily sync", 4);
-
-    await server.expectEvent("Daily sync", {
-      summary: "Daily sync",
+    // Monday, Tuesday, Wednesday and Friday show "Daily sync"; Thursday keeps
+    // its own title (passing series changes on to changed occurrences is a
+    // follow-up of the PR)
+    await user.seesWeek({
+      "monday–friday": "Daily sync 14:00–15:00",
+      thursday: "Team sync (moved) 16:00–17:00",
     });
+
+    await server.hasAsAdded(teamSync, { title: "Daily sync" });
   });
 });

@@ -1,6 +1,4 @@
-import { thisWeek } from "../../../support/dates.ts";
-import { knownBug } from "../../../support/known-bug.ts";
-import { expect, test } from "../../fixtures.ts";
+import { knownBug, test } from "../../fixtures.ts";
 
 // Bug: "this and future" gets deleted occurrences wrong.
 //
@@ -24,38 +22,34 @@ test.describe("03 Split with deleted occurrences", () => {
       "base",
       "Splitting a series drops its deleted occurrences from the new series, so they come back",
     ),
-    async ({ server, app }) => {
-      // Every day from Monday to Friday this week; Thursday's occurrence was
-      // deleted
-      const wednesday = thisWeek("wednesday");
-      const thursday = thisWeek("thursday");
-      await server.addEvent({
-        summary: "Team sync",
-        date: thisWeek("monday"),
-        from: "14:00",
-        to: "15:00",
-        rrule: "FREQ=DAILY;COUNT=5",
-        deletedOccurrences: [thursday],
+    async ({ server, user }) => {
+      await server.addEvent("Team sync", {
+        daily: "monday–friday",
+        at: "14:00–15:00",
+        deleted: ["thursday"],
       });
 
       // Thursday has no "Team sync"
-      await app.openWeek(wednesday);
-      await app.expectEventCount("Team sync", 4);
-      const popover = await app.openEvent("Team sync", wednesday);
-      await popover.edit("future");
+      await user.openWeek("wednesday");
+      await user.seesTimes("Team sync", 4);
+      const popover = await user.editEvent(
+        "Team sync",
+        "wednesday",
+        "this and future",
+      );
       await popover.setTitle("Team sync (new)");
 
       // Click "Update" — Wednesday and Friday are "Team sync (new)"; Thursday
       // stays free
       await popover.update();
-      await app.expectEvent("Team sync (new)", wednesday);
-      await app.expectNoEvent("Team sync (new)", thursday);
-      await app.expectEventCount("Team sync (new)", 2);
+      await user.seesWeek({
+        "monday–tuesday": "Team sync 14:00–15:00",
+        wednesday: "Team sync (new) 14:00–15:00",
+        friday: "Team sync (new) 14:00–15:00",
+      });
 
-      await server.expectEvent("Team sync (new)", {
-        deletedOccurrences: expect.arrayContaining([
-          { date: thursday, time: "14:00" },
-        ]),
+      await server.has("Team sync (new)", {
+        deleted: ["thursday 14:00"],
       });
     },
   );
@@ -66,39 +60,33 @@ test.describe("03 Split with deleted occurrences", () => {
       "base",
       "Splitting a series with a count leaves out deleted occurrences when counting, so the new series gets one more",
     ),
-    async ({ server, app }) => {
-      // Five days from Monday to Friday this week; Monday's occurrence was
-      // deleted
-      const monday = thisWeek("monday");
-      const wednesday = thisWeek("wednesday");
-      await server.addEvent({
-        summary: "Team sync",
-        date: monday,
-        from: "14:00",
-        to: "15:00",
-        rrule: "FREQ=DAILY;COUNT=5",
-        deletedOccurrences: [monday],
+    async ({ server, user }) => {
+      await server.addEvent("Team sync", {
+        daily: "monday–friday",
+        at: "14:00–15:00",
+        deleted: ["monday"],
       });
 
       // Monday has no "Team sync"
-      await app.openWeek(wednesday);
-      await app.expectEventCount("Team sync", 4);
-      const popover = await app.openEvent("Team sync", wednesday);
-      await popover.edit("future");
+      await user.openWeek("wednesday");
+      await user.seesTimes("Team sync", 4);
+      const popover = await user.editEvent(
+        "Team sync",
+        "wednesday",
+        "this and future",
+      );
       await popover.setTitle("Team sync (new)");
 
       // Click "Update" — Wednesday to Friday are "Team sync (new)"; Saturday
       // stays free
       await popover.update();
-      await app.expectEvent("Team sync (new)", wednesday);
-      await app.expectNoEvent("Team sync (new)", thisWeek("saturday"));
-      await app.expectEventCount("Team sync (new)", 3);
-      await app.expectEventCount("Team sync", 1);
+      await user.seesWeek({
+        tuesday: "Team sync 14:00–15:00",
+        "wednesday–friday": "Team sync (new) 14:00–15:00",
+      });
 
       // Three occurrences: Wednesday, Thursday and Friday
-      await server.expectEvent("Team sync (new)", {
-        rrule: "FREQ=DAILY;COUNT=3",
-      });
+      await server.has("Team sync (new)", { daily: "wednesday–friday" });
     },
   );
 });

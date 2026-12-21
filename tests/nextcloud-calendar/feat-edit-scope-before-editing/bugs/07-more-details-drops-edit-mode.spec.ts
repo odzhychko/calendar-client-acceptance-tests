@@ -1,4 +1,3 @@
-import { thisWeek } from "../../../support/dates.ts";
 import { test } from "../../fixtures.ts";
 
 // Bug: after choosing an edit mode in the popover, "More details" opens the
@@ -28,38 +27,35 @@ import { test } from "../../fixtures.ts";
 test.describe("07 More details drops the edit mode", () => {
   test('Choose "entire series" in the popover, change the title, click "More details" — the full editor keeps the mode and the new title', async ({
     server,
-    app,
+    user,
   }) => {
-    // Every day from Monday to Friday this week
-    const wednesday = thisWeek("wednesday");
-    await server.addEvent({
-      summary: "Team sync",
-      date: thisWeek("monday"),
-      from: "14:00",
-      to: "15:00",
-      rrule: "FREQ=DAILY;COUNT=5",
+    const teamSync = await server.addEvent("Team sync", {
+      daily: "monday–friday",
+      at: "14:00–15:00",
     });
 
-    await app.openWeek(wednesday);
-    const popover = await app.openEvent("Team sync", wednesday);
-    await popover.edit("series");
+    await user.openWeek("wednesday");
+    const popover = await user.editEvent(
+      "Team sync",
+      "wednesday",
+      "entire series",
+    );
     await popover.setTitle("Team sync (new format)");
 
     // Click "More details" — the full editor is in "entire series" and shows
     // "Team sync (new format)"
     const editor = await popover.moreDetails();
-    await editor.expectEditMode("series");
-    await editor.expectTitle("Team sync (new format)");
-    await editor.expectNoEditMenu();
+    await editor.showsEditMode("entire series");
+    await editor.showsTitle("Team sync (new format)");
+    await editor.hasNoEditMenu();
 
     // Click "Update" — the editor closes; all five days show "Team sync (new
     // format)"
     await editor.update();
-    await editor.expectClosed();
-    await app.expectEventCount("Team sync (new format)", 5);
-
-    await server.expectEvent("Team sync (new format)", {
-      exceptions: [],
+    await user.seesWeek({
+      "monday–friday": "Team sync (new format) 14:00–15:00",
     });
+
+    await server.hasAsAdded(teamSync, { title: "Team sync (new format)" });
   });
 });

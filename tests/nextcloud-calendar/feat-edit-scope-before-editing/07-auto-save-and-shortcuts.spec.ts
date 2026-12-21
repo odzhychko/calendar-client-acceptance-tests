@@ -1,4 +1,3 @@
-import { thisWeek } from "../../support/dates.ts";
 import { test } from "../fixtures.ts";
 
 // All events are in the current week; times are in the browser's time zone.
@@ -6,74 +5,67 @@ import { test } from "../fixtures.ts";
 test.describe("07 Auto-save and shortcuts", () => {
   test('07-01 Edit an occurrence in the popover (any mode), then click outside it — "Discard changes?" appears', async ({
     server,
-    app,
+    user,
   }) => {
-    // Every day from Monday to Friday this week
-    const wednesday = thisWeek("wednesday");
-    await server.addEvent({
-      summary: "Team sync",
-      date: thisWeek("monday"),
-      from: "14:00",
-      to: "15:00",
-      rrule: "FREQ=DAILY;COUNT=5",
+    const teamSync = await server.addEvent("Team sync", {
+      daily: "monday–friday",
+      at: "14:00–15:00",
     });
 
-    await app.openWeek(wednesday);
-    const popover = await app.openEvent("Team sync", wednesday);
-    await popover.edit("occurrence");
-    await popover.expectEditMode("occurrence");
+    await user.openWeek("wednesday");
+    const popover = await user.editEvent(
+      "Team sync",
+      "wednesday",
+      "this occurrence",
+    );
+    await popover.showsEditMode("this occurrence");
     await popover.setTitle("Team sync (remote)");
 
     // Click outside the popover — "Discard changes?" appears
     await popover.clickOutside();
-    await popover.expectAskedToDiscardChanges();
+    await popover.asksToDiscardChanges();
 
     // Click "Discard" — the popover closes and every day still shows "Team
     // sync"
     await popover.discardChanges();
-    await popover.expectClosed();
-    await app.expectEventCount("Team sync", 5);
-    await app.expectNoEvent("Team sync (remote)");
+    await popover.isClosed();
+    await user.seesWeek({ "monday–friday": "Team sync 14:00–15:00" });
 
-    await server.expectNoEvent("Team sync (remote)");
-    await server.expectEvent("Team sync", { exceptions: [] });
+    await server.hasNo("Team sync (remote)");
+    await server.hasAsAdded(teamSync);
   });
 
   test("07-02 In a recurring event, Ctrl+Enter saves in the chosen mode", async ({
     server,
-    app,
+    user,
   }) => {
-    // Every day from Monday to Friday this week
-    const wednesday = thisWeek("wednesday");
-    await server.addEvent({
-      summary: "Team sync",
-      date: thisWeek("monday"),
-      from: "14:00",
-      to: "15:00",
-      rrule: "FREQ=DAILY;COUNT=5",
+    const teamSync = await server.addEvent("Team sync", {
+      daily: "monday–friday",
+      at: "14:00–15:00",
     });
 
-    await app.openWeek(wednesday);
-    const popover = await app.openEvent("Team sync", wednesday);
-    await popover.edit("occurrence");
-    await popover.expectEditMode("occurrence");
+    await user.openWeek("wednesday");
+    const popover = await user.editEvent(
+      "Team sync",
+      "wednesday",
+      "this occurrence",
+    );
+    await popover.showsEditMode("this occurrence");
     await popover.setTitle("Team sync (remote)");
 
     // Press Ctrl+Enter — the popover closes; Wednesday shows "Team sync
     // (remote)", the other days "Team sync"
     await popover.saveWithShortcut();
-    await popover.expectClosed();
-    await app.expectEvent("Team sync (remote)", wednesday);
-    await app.expectEventCount("Team sync", 4);
+    await popover.isClosed();
+    await user.seesWeek({
+      "monday–friday": "Team sync 14:00–15:00",
+      wednesday: "Team sync (remote) 14:00–15:00",
+    });
 
-    await server.expectEvent("Team sync", {
-      summary: "Team sync",
-      exceptions: [
-        {
-          occurrence: { date: wednesday, time: "14:00" },
-          summary: "Team sync (remote)",
-        },
-      ],
+    await server.hasAsAdded(teamSync, {
+      changed: {
+        "wednesday 14:00": { title: "Team sync (remote)" },
+      },
     });
   });
 });

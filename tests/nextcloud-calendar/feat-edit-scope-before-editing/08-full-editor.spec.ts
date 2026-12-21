@@ -1,4 +1,3 @@
-import { thisWeek } from "../../support/dates.ts";
 import { test } from "../fixtures.ts";
 
 // All events are in the current week; times are in the browser's time zone.
@@ -6,182 +5,163 @@ import { test } from "../fixtures.ts";
 test.describe("08 Full editor", () => {
   test('08-01 With the simple editor turned off, open a recurring occurrence — the full editor opens read-only with an "Edit" menu in the header; choose a mode to start editing', async ({
     server,
-    app,
+    user,
   }) => {
-    // Every day from Monday to Friday this week
-    const wednesday = thisWeek("wednesday");
-    await server.addEvent({
-      summary: "Team sync",
-      date: thisWeek("monday"),
-      from: "14:00",
-      to: "15:00",
-      rrule: "FREQ=DAILY;COUNT=5",
+    const teamSync = await server.addEvent("Team sync", {
+      daily: "monday–friday",
+      at: "14:00–15:00",
     });
     // Calendar settings → "Simple event editor" off
-    await app.turnOffSimpleEditor();
+    await user.turnOffSimpleEditor();
 
     // Open Wednesday's "Team sync" — the full editor opens read-only, with
     // "Edit" in the header
-    await app.openWeek(wednesday);
-    const editor = await app.openEventInFullEditor("Team sync", wednesday);
-    await editor.expectShows("Team sync");
-    await editor.expectEditMenu();
-    await editor.expectViewing();
+    await user.openWeek("wednesday");
+    const editor = await user.openEventInFullEditor("Team sync", "wednesday");
+    await editor.shows("Team sync");
+    await editor.hasEditMenu();
+    await editor.isViewing();
 
     // Click "Edit" — it offers the three edit modes
     await editor.openEditMenu();
-    await editor.expectEditModeChoices(["occurrence", "future", "series"]);
+    await editor.offersEditModes([
+      "this occurrence",
+      "this and future",
+      "entire series",
+    ]);
 
     // Click "Edit this occurrence" — the editor becomes editable and shows the
     // mode
-    await editor.edit("occurrence");
-    await editor.expectEditMode("occurrence");
-    await editor.expectTitle("Team sync");
-    await editor.expectNoEditMenu();
+    await editor.edit("this occurrence");
+    await editor.showsEditMode("this occurrence");
+    await editor.showsTitle("Team sync");
+    await editor.hasNoEditMenu();
 
     // Change the title to "Team sync (remote)" and click "Update" — the editor
     // closes; Wednesday shows the new title, the other days "Team sync"
     await editor.setTitle("Team sync (remote)");
     await editor.update();
-    await editor.expectClosed();
-    await app.expectEvent("Team sync (remote)", wednesday);
-    await app.expectEventCount("Team sync", 4);
+    await user.seesWeek({
+      "monday–friday": "Team sync 14:00–15:00",
+      wednesday: "Team sync (remote) 14:00–15:00",
+    });
 
-    await server.expectEvent("Team sync", {
-      exceptions: [
-        {
-          occurrence: { date: wednesday, time: "14:00" },
-          summary: "Team sync (remote)",
-        },
-      ],
+    await server.hasAsAdded(teamSync, {
+      changed: {
+        "wednesday 14:00": { title: "Team sync (remote)" },
+      },
     });
   });
 
   test("08-02 With the simple editor turned off, open a non-recurring event — the full editor opens editable straight away", async ({
     server,
-    app,
+    user,
   }) => {
-    const monday = thisWeek("monday");
-    await server.addEvent({
-      summary: "Lunch",
-      date: monday,
-      from: "12:00",
-      to: "13:00",
+    const lunch = await server.addEvent("Lunch", {
+      on: "monday",
+      at: "12:00–13:00",
     });
     // Calendar settings → "Simple event editor" off
-    await app.turnOffSimpleEditor();
+    await user.turnOffSimpleEditor();
 
     // Open "Lunch" on Monday — the full editor opens editable, without "Edit"
     // or a mode hint
-    await app.openWeek(monday);
-    const editor = await app.openEventInFullEditor("Lunch");
-    await editor.expectTitle("Lunch");
-    await editor.expectEditing();
-    await editor.expectNoEditMenu();
-    await editor.expectNoEditModeHint();
+    await user.openWeek("monday");
+    const editor = await user.openEventInFullEditor("Lunch");
+    await editor.showsTitle("Lunch");
+    await editor.isEditing();
+    await editor.hasNoEditMenu();
+    await editor.showsNoEditModeHint();
 
     // Change the title to "Team lunch" and click "Update" — the editor closes,
     // the grid shows the new title
     await editor.setTitle("Team lunch");
     await editor.update();
-    await editor.expectClosed();
-    await app.expectEvent("Team lunch");
+    await user.seesWeek({ monday: "Team lunch 12:00–13:00" });
 
-    await server.expectNoEvent("Lunch");
-    await server.expectEvent("Team lunch", {});
+    await server.hasNo("Lunch");
+    await server.hasAsAdded(lunch, { title: "Team lunch" });
   });
 
   test('08-03 In the popover, choose a mode, then click "More details" — the full editor opens already in that mode', async ({
     server,
-    app,
+    user,
   }) => {
-    // Every day from Monday to Friday this week
-    const wednesday = thisWeek("wednesday");
-    await server.addEvent({
-      summary: "Team sync",
-      date: thisWeek("monday"),
-      from: "14:00",
-      to: "15:00",
-      rrule: "FREQ=DAILY;COUNT=5",
+    const teamSync = await server.addEvent("Team sync", {
+      daily: "monday–friday",
+      at: "14:00–15:00",
     });
 
-    await app.openWeek(wednesday);
-    const popover = await app.openEvent("Team sync", wednesday);
-    await popover.edit("series");
-    await popover.expectEditMode("series");
+    await user.openWeek("wednesday");
+    const popover = await user.editEvent(
+      "Team sync",
+      "wednesday",
+      "entire series",
+    );
+    await popover.showsEditMode("entire series");
 
     // Click "More details" — the full editor opens editable, in "entire series"
     const editor = await popover.moreDetails();
-    await editor.expectEditMode("series");
-    await editor.expectTitle("Team sync");
-    await editor.expectNoEditMenu();
+    await editor.showsEditMode("entire series");
+    await editor.showsTitle("Team sync");
+    await editor.hasNoEditMenu();
 
     // Set the location "Room 2" and click "Update" — the editor closes
     await editor.setLocation("Room 2");
     await editor.update();
-    await editor.expectClosed();
 
     // Open Thursday's "Team sync" — it is in "Room 2" too
-    const thursday = await app.openEvent("Team sync", thisWeek("thursday"));
-    await thursday.expectLocation("Room 2");
+    const thursday = await user.openEvent("Team sync", "thursday");
+    await thursday.showsLocation("Room 2");
 
-    await server.expectEvent("Team sync", {
-      location: "Room 2",
-      exceptions: [],
-    });
+    await server.hasAsAdded(teamSync, { location: "Room 2" });
   });
 
   test('08-04 In the popover\'s view mode, click "More details" on a recurring occurrence — the full editor opens read-only with the "Edit" menu', async ({
     server,
-    app,
+    user,
   }) => {
-    // Every day from Monday to Friday this week
-    const wednesday = thisWeek("wednesday");
-    await server.addEvent({
-      summary: "Team sync",
-      date: thisWeek("monday"),
-      from: "14:00",
-      to: "15:00",
-      rrule: "FREQ=DAILY;COUNT=5",
+    await server.addEvent("Team sync", {
+      daily: "monday–friday",
+      at: "14:00–15:00",
     });
 
-    await app.openWeek(wednesday);
-    const popover = await app.openEvent("Team sync", wednesday);
-    await popover.expectEditMenu();
+    await user.openWeek("wednesday");
+    const popover = await user.openEvent("Team sync", "wednesday");
+    await popover.hasEditMenu();
 
     // Click "More details" — the full editor opens read-only, with "Edit" in
     // the header
     const editor = await popover.moreDetails();
-    await editor.expectShows("Team sync");
-    await editor.expectEditMenu();
-    await editor.expectViewing();
-    await editor.expectNoEditModeHint();
+    await editor.shows("Team sync");
+    await editor.hasEditMenu();
+    await editor.isViewing();
+    await editor.showsNoEditModeHint();
   });
 
   test('08-05 Open a recurring event via a direct link to the full editor — it opens read-only with the "Edit" menu', async ({
     server,
-    app,
+    user,
   }) => {
-    // Every day from Monday to Friday this week
-    const wednesday = thisWeek("wednesday");
-    const event = await server.addEvent({
-      summary: "Team sync",
-      date: thisWeek("monday"),
-      from: "14:00",
-      to: "15:00",
-      rrule: "FREQ=DAILY;COUNT=5",
+    const event = await server.addEvent("Team sync", {
+      daily: "monday–friday",
+      at: "14:00–15:00",
     });
 
     // Open the link to Wednesday's "Team sync" in the full editor — it opens
     // read-only, with "Edit" in the header
-    const editor = await app.openLinkToOccurrence(event, wednesday, "14:00");
-    await editor.expectShows("Team sync");
-    await editor.expectShowsStart(wednesday, "14:00");
-    await editor.expectEditMenu();
-    await editor.expectViewing();
+    const editor = await user.openLinkToOccurrence(event, "wednesday", "14:00");
+    await editor.shows("Team sync");
+    await editor.showsStart("wednesday", "14:00");
+    await editor.hasEditMenu();
+    await editor.isViewing();
 
     // Click "Edit" — it offers the three edit modes
     await editor.openEditMenu();
-    await editor.expectEditModeChoices(["occurrence", "future", "series"]);
+    await editor.offersEditModes([
+      "this occurrence",
+      "this and future",
+      "entire series",
+    ]);
   });
 });

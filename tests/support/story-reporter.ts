@@ -33,7 +33,7 @@ import {
   rank,
   type Placement,
 } from "./story-groups.ts";
-import { STORY_ATTACHMENT_PREFIX } from "./story.ts";
+import { CHECK_PREFIX, STORY_ATTACHMENT_PREFIX } from "./story.ts";
 
 interface Options {
   outputFolder?: string;
@@ -113,9 +113,18 @@ function failedStep(steps: TestStep[]): TestStep | undefined {
 const isAction = (step: TestStep) =>
   step.category === "test.step" || step.category === "expect";
 
+const isCheck = (step: TestStep) =>
+  step.category === "expect" || step.title.startsWith(CHECK_PREFIX);
+
+/** A step's title without the check prefix: the reports show a check mark */
+const titleOf = (step: TestStep) =>
+  step.title.startsWith(CHECK_PREFIX)
+    ? step.title.slice(CHECK_PREFIX.length)
+    : step.title;
+
 const actionOf = (step: TestStep, notes: Notes): StoryAction => ({
-  title: step.title,
-  check: step.category === "expect" || step.title.startsWith("Expect "),
+  title: titleOf(step),
+  check: isCheck(step),
   failed: !!step.error,
   note: notes.of(step),
 });
@@ -340,12 +349,12 @@ export default class StoryReporter implements Reporter {
     if (result.status !== "passed") {
       const step = failedStep(result.steps);
       const failure: NonNullable<StoryPage["failure"]> = {
-        step: step?.title,
+        step: step && titleOf(step),
         errors: [],
       };
       story.failure = failure;
       lines.push(
-        `## ${statusIcon[result.status] ?? ""} ${step ? `Failed: ${step.title}` : "Failed"}`,
+        `## ${statusIcon[result.status] ?? ""} ${step ? `Failed: ${titleOf(step)}` : "Failed"}`,
         "",
       );
       for (const error of result.errors) {

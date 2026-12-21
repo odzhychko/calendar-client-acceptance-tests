@@ -4,7 +4,7 @@
 
 export const TIME_ZONE = "Europe/Berlin";
 
-const WEEKDAYS = [
+export const WEEKDAYS = [
   "sunday",
   "monday",
   "tuesday",

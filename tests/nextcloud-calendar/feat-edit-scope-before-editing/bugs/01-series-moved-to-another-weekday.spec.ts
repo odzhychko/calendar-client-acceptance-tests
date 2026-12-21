@@ -1,6 +1,4 @@
-import { addDays, thisWeek } from "../../../support/dates.ts";
-import { knownBug } from "../../../support/known-bug.ts";
-import { expect, test } from "../../fixtures.ts";
+import { expect, knownBug, nextWeek, test } from "../../fixtures.ts";
 
 // Bug: moving a weekly series to another weekday in "entire series" loses it.
 //
@@ -20,37 +18,34 @@ test.describe("01 Series moved to another weekday", () => {
       "base",
       "Moving a series to another weekday keeps its weekdays (BYDAY), so it still repeats on the old one",
     ),
-    async ({ server, app }) => {
+    async ({ server, user }) => {
       // Three Wednesdays from this week, stored as the "Repeat" dialog does
-      const wednesday = thisWeek("wednesday");
-      const thursday = addDays(wednesday, 1);
-      await server.addEvent({
-        summary: "Planning",
-        date: wednesday,
-        from: "10:00",
-        to: "11:00",
-        rrule: "FREQ=WEEKLY;BYDAY=WE;COUNT=3",
+      const planning = await server.addEvent("Planning", {
+        on: "wednesday",
+        at: "10:00–11:00",
+        repeats: "FREQ=WEEKLY;BYDAY=WE;COUNT=3",
       });
 
-      await app.openWeek(wednesday);
-      const popover = await app.openEvent("Planning");
-      await popover.edit("series");
-      await popover.setStartDate(thursday);
+      await user.openWeek("wednesday");
+      const popover = await user.editEvent(
+        "Planning",
+        "wednesday",
+        "entire series",
+      );
+      await popover.setStartDate("thursday");
 
       // Click "Update" — "Planning" moves to Thursday
       await popover.update();
-      await app.expectEvent("Planning", thursday);
-      await app.expectNoEvent("Planning", wednesday);
+      await user.seesWeek({ thursday: "Planning 10:00–11:00" });
 
       // Go to next week — "Planning" is on Thursday
-      await app.openWeek(addDays(wednesday, 7));
-      await app.expectEvent("Planning", addDays(thursday, 7));
-      await app.expectEventCount("Planning", 1);
+      await user.openWeek(nextWeek("wednesday"));
+      await user.seesWeek({ [nextWeek("thursday")]: "Planning 10:00–11:00" });
 
-      await server.expectEvent("Planning", {
-        date: thursday,
-        from: "10:00",
-        timeZone: "Europe/Berlin",
+      // Three Thursdays from this week
+      await server.hasAsAdded(planning, {
+        on: "thursday",
+        times: 3,
         rrule: expect.not.stringContaining("BYDAY=WE"),
       });
     },

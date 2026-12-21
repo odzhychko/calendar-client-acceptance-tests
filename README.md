@@ -95,8 +95,8 @@ Layout:
 - `tests/support/`: client-independent helpers: Nextcloud users and login, CalDAV, iCalendar builders,
   the story's screenshots and the story reporter
 - `tests/nextcloud-calendar/`: Nextcloud Calendar tests
-  - `fixtures.ts`: `server` (seed and check data without the UI), `app` (the calendar app,
-    logged in as a fresh user per test)
+  - `fixtures.ts`: `server` (seed and check data without the UI) and `user` (the person using
+    the calendar app, logged in to a fresh account per test)
   - `dsl/`: the language the specs are written in (Dave Farley's four layers: specs → DSL →
     drivers → system under test); specs call only the DSL
   - `pages/`: page objects, the UI driver under the DSL
