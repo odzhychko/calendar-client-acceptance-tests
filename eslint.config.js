@@ -50,6 +50,11 @@ export default tseslint.config(
         { allowConditional: false, disallowFixme: false },
       ],
       "playwright/no-conditional-in-test": "error",
+      // The DSL's expect…() methods are assertions too
+      "playwright/expect-expect": [
+        "warn",
+        { assertFunctionPatterns: ["^expect[A-Z]"] },
+      ],
       "playwright/no-raw-locators": "off",
       "playwright/prefer-web-first-assertions": "error",
     },

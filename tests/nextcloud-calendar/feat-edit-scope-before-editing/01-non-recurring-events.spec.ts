@@ -1,194 +1,139 @@
-import { icalDate, longDate, thisWeek } from "../../support/dates.ts";
-import { vevent } from "../../support/ical.ts";
-import { expect, test } from "../fixtures.ts";
+import { thisWeek } from "../../support/dates.ts";
+import { test } from "../fixtures.ts";
 
 // All events are in the current week; times are in the browser's time zone.
 
 test.describe("01 Non-recurring events", () => {
   test("01-01 Create a new event and save it — it appears correctly on the grid", async ({
-    caldav,
-    calendar,
-    story,
+    server,
+    app,
   }) => {
     const wednesday = thisWeek("wednesday");
 
-    const popover = await story.step(
-      "Click this Wednesday at 11:00 — the editor for a new event opens",
-      async () => {
-        await calendar.goto("timeGridWeek", wednesday);
-        const popover = await calendar.clickTimeSlot(wednesday, "11:00");
-        await expect(popover.title).toBeEditable();
-        return popover;
-      },
-    );
+    // Click this Wednesday at 11:00 — the editor for a new event opens
+    await app.openWeek(wednesday);
+    const popover = await app.createEventAt(wednesday, "11:00");
+    await popover.expectEditing();
 
-    await story.step('Enter the title "Lunch" and click "Save"', async () => {
-      await popover.title.fill("Lunch");
-      await popover.saveButton.click();
-      await expect(popover.root).toBeHidden();
+    await popover.setTitle("Lunch");
+    await popover.save();
+    await popover.expectClosed();
+
+    await app.expectEvent("Lunch", wednesday, {
+      from: "11:00",
+      to: "11:30",
     });
 
-    await story.step(
-      'The grid shows "Lunch" on Wednesday from 11:00 to 11:30',
-      async () => {
-        await expect(calendar.event("Lunch")).toHaveAccessibleName(
-          `Lunch, ${longDate(wednesday)} at 11:00 AM to 11:30 AM`,
-        );
-      },
-    );
-
-    const stored = await caldav.findEvents("Lunch");
-    expect(stored).toHaveLength(1);
-    expect(stored[0]).toContain(
-      `DTSTART;TZID=Europe/Berlin:${icalDate(wednesday)}T110000`,
-    );
-    expect(stored[0]).toContain(
-      `DTEND;TZID=Europe/Berlin:${icalDate(wednesday)}T113000`,
-    );
+    await server.expectEvent("Lunch", {
+      date: wednesday,
+      from: "11:00",
+      endDate: wednesday,
+      to: "11:30",
+      timeZone: "Europe/Berlin",
+    });
   });
 
   test('01-02 Open an existing non-recurring event — the popover shows a plain "Edit" button; edit the title and save — it updates correctly', async ({
-    caldav,
-    calendar,
-    story,
+    server,
+    app,
   }) => {
     const monday = thisWeek("monday");
 
-    const uid = await caldav.putEvent(
-      vevent({
-        summary: "Dentist",
-        date: monday,
-        from: "10:00",
-        to: "11:00",
-      }),
-    );
-
-    const popover = await story.step('Open "Dentist"', async () => {
-      await calendar.goto("timeGridWeek", monday);
-      return calendar.openEvent("Dentist");
+    await server.addEvent({
+      summary: "Dentist",
+      date: monday,
+      from: "10:00",
+      to: "11:00",
     });
 
-    await story.step(
-      'The popover shows a plain "Edit" button, not a menu',
-      async () => {
-        await expect(popover.editButton).toBeVisible();
-        await expect(popover.editMenuButton).toBeHidden();
-      },
-    );
+    await app.openWeek(monday);
+    const popover = await app.openEvent("Dentist");
 
-    await story.step('Click "Edit" — the editor opens directly', async () => {
-      await popover.startEditing();
-      await expect(popover.title).toBeEditable();
+    await popover.expectPlainEditButton();
+
+    // Click "Edit" — the editor opens directly
+    await popover.edit();
+    await popover.expectEditing();
+
+    // Change the title and click "Update" — the popover closes; the grid shows
+    // the new title
+    await popover.setTitle("Dentist appointment");
+    await popover.update();
+    await popover.expectClosed();
+    await app.expectEvent("Dentist appointment");
+
+    // The event itself was renamed, not replaced by a new one
+    await server.expectNoEvent("Dentist");
+    await server.expectEvent("Dentist appointment", {
+      summary: "Dentist appointment",
     });
-
-    await story.step(
-      'Change the title and click "Update" — the popover closes; the grid shows the new title',
-      async () => {
-        await popover.title.fill("Dentist appointment");
-        await popover.updateButton.click();
-        await expect(popover.root).toBeHidden();
-        await expect(calendar.event("Dentist appointment")).toBeVisible();
-      },
-    );
-
-    expect(await caldav.getEvent(uid)).toContain("SUMMARY:Dentist appointment");
   });
 
   test("01-03 Move a non-recurring event to a different calendar — it moves without duplicating", async ({
-    caldav,
-    calendar,
-    story,
+    server,
+    app,
   }) => {
     const monday = thisWeek("monday");
 
-    await caldav.createCalendar("work", "Work");
-    await caldav.putEvent(
-      vevent({
-        summary: "Dentist",
-        date: monday,
-        from: "10:00",
-        to: "11:00",
-      }),
-      "personal",
-    );
-
-    const popover = await story.step(
-      'Open "Dentist" from the calendar "Personal" and click "Edit"',
-      async () => {
-        await calendar.goto("timeGridWeek", monday);
-        const popover = await calendar.openEvent("Dentist");
-        await expect(popover.calendarPicker).toHaveAccessibleName("Personal");
-        await popover.startEditing();
-        return popover;
-      },
-    );
-
-    await story.step('Choose the calendar "Work"', async () => {
-      await popover.chooseCalendar("Work");
-      await expect(popover.calendarPicker).toHaveAccessibleName("Work");
+    await server.addCalendar("Work");
+    await server.addEvent({
+      summary: "Dentist",
+      date: monday,
+      from: "10:00",
+      to: "11:00",
+      calendar: "Personal",
     });
 
-    await story.step(
-      'Click "Update" — the popover closes; the grid shows the event once',
-      async () => {
-        await popover.updateButton.click();
-        await expect(popover.root).toBeHidden();
-        await expect(calendar.event("Dentist")).toHaveCount(1);
-      },
-    );
+    await app.openWeek(monday);
+    const popover = await app.openEvent("Dentist");
+    await popover.expectCalendar("Personal");
+    await popover.edit();
 
-    await story.step('Open "Dentist" again — it is in "Work"', async () => {
-      const again = await calendar.openEvent("Dentist");
-      await expect(again.calendarPicker).toHaveAccessibleName("Work");
-    });
+    await popover.setCalendar("Work");
+    await popover.expectCalendar("Work");
 
-    expect(await caldav.findEvents("Dentist", "personal")).toHaveLength(0);
-    expect(await caldav.findEvents("Dentist", "work")).toHaveLength(1);
+    // Click "Update" — the popover closes; the grid shows the event once
+    await popover.update();
+    await popover.expectClosed();
+    await app.expectEventCount("Dentist", 1);
+
+    // Open "Dentist" again — it is in "Work"
+    const again = await app.openEvent("Dentist");
+    await again.expectCalendar("Work");
+
+    await server.expectNoEvent("Dentist", { calendar: "Personal" });
+    await server.expectEvent("Dentist", {}, { calendar: "Work" });
   });
 
   test("01-04 Delete a non-recurring event — the single event disappears", async ({
-    caldav,
-    calendar,
-    story,
+    server,
+    app,
   }) => {
     const monday = thisWeek("monday");
 
-    await caldav.putEvent(
-      vevent({
-        summary: "Dentist",
-        date: monday,
-        from: "10:00",
-        to: "11:00",
-      }),
-    );
-    await caldav.putEvent(
-      vevent({
-        summary: "Gym",
-        date: thisWeek("tuesday"),
-        from: "18:00",
-        to: "19:00",
-      }),
-    );
-
-    const popover = await story.step('Open "Dentist"', async () => {
-      await calendar.goto("timeGridWeek", monday);
-      return calendar.openEvent("Dentist");
+    await server.addEvent({
+      summary: "Dentist",
+      date: monday,
+      from: "10:00",
+      to: "11:00",
+    });
+    await server.addEvent({
+      summary: "Gym",
+      date: thisWeek("tuesday"),
+      from: "18:00",
+      to: "19:00",
     });
 
-    await story.step('Open "Actions" and click "Delete"', async () => {
-      await popover.delete();
-      await expect(popover.root).toBeHidden();
-    });
+    await app.openWeek(monday);
+    const popover = await app.openEvent("Dentist");
 
-    await story.step(
-      'The grid no longer shows "Dentist"; "Gym" is still there',
-      async () => {
-        await expect(calendar.event("Dentist")).toHaveCount(0);
-        await expect(calendar.event("Gym")).toBeVisible();
-      },
-    );
+    await popover.delete();
+    await popover.expectClosed();
 
-    expect(await caldav.findEvents("Dentist")).toHaveLength(0);
-    expect(await caldav.findEvents("Gym")).toHaveLength(1);
+    await app.expectNoEvent("Dentist");
+    await app.expectEvent("Gym");
+
+    await server.expectNoEvent("Dentist");
+    await server.expectEvent("Gym", {});
   });
 });

@@ -57,8 +57,9 @@ Reports:
 - `test-results/`: traces of failed tests (`npx playwright show-trace <trace.zip>`); in CI only of
   the retry, as recording traces slows every test down
 
-Tests document themselves through the `story` fixture: `story.step('Click "Edit" — the editor opens', ...)`
-runs a Playwright step and screenshots the page afterwards, so every step of a story has a picture.
+Tests document themselves through the DSL they are written in: every DSL call is a Playwright step
+with a title in plain words, and every UI action gets a screenshot once its outcome shows. A story
+lists the actions in order, each with its screenshot and the checks made after it.
 
 ### Publishing results
 
@@ -92,11 +93,13 @@ npm run lint:fix   # applies ESLint fixes and formats
 Layout:
 
 - `tests/support/`: client-independent helpers: Nextcloud users and login, CalDAV, iCalendar builders,
-  the `Story` step helper and the story reporter
+  the story's screenshots and the story reporter
 - `tests/nextcloud-calendar/`: Nextcloud Calendar tests
-  - `fixtures.ts`: `user` (a fresh user per test), `caldav` (seed/check data without the UI),
-    `calendar` (the app, logged in as `user`)
-  - `pages/`: page objects; specs interact with the UI only through them
+  - `fixtures.ts`: `server` (seed and check data without the UI), `app` (the calendar app,
+    logged in as a fresh user per test)
+  - `dsl/`: the language the specs are written in (Dave Farley's four layers: specs → DSL →
+    drivers → system under test); specs call only the DSL
+  - `pages/`: page objects, the UI driver under the DSL
   - `feat-edit-scope-before-editing/`: tests for that PR; its [README](tests/nextcloud-calendar/feat-edit-scope-before-editing/README.md)
     holds the PR description with the testing checklist numbered (`01-02`), one numbered spec per
     section, one test per item

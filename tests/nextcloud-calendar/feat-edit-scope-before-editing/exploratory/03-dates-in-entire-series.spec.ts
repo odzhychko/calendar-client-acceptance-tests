@@ -1,11 +1,5 @@
-import {
-  addDays,
-  icalDate,
-  mediumDate,
-  thisWeek,
-} from "../../../support/dates.ts";
-import { vevent } from "../../../support/ical.ts";
-import { expect, test } from "../../fixtures.ts";
+import { addDays, thisWeek } from "../../../support/dates.ts";
+import { test } from "../../fixtures.ts";
 
 // Exploratory session. Charter: "entire series" now saves date changes ("Dates
 // refer to the first occurrence"). Move a series created in the UI to another
@@ -19,76 +13,53 @@ import { expect, test } from "../../fixtures.ts";
 
 test.describe("03 Dates in entire series", () => {
   test("Create a weekly event, then move the series to another weekday", async ({
-    caldav,
-    calendar,
-    story,
+    server,
+    app,
   }) => {
     const wednesday = thisWeek("wednesday");
     const thursday = addDays(wednesday, 1);
     // An unrelated event, to tell when the grid has loaded
-    await caldav.putEvent(
-      vevent({
-        summary: "Lunch",
-        date: thisWeek("tuesday"),
-        from: "12:00",
-        to: "13:00",
-      }),
-    );
+    await server.addEvent({
+      summary: "Lunch",
+      date: thisWeek("tuesday"),
+      from: "12:00",
+      to: "13:00",
+    });
 
-    await story.step(
-      'Click Wednesday 10:00 AM, enter the title "Planning", let it repeat every week and click "Save"',
-      async () => {
-        await calendar.goto("timeGridWeek", wednesday);
-        const popover = await calendar.clickTimeSlot(wednesday, "10:00");
-        await popover.title.fill("Planning");
-        await popover.repeatEvery("week");
-        await expect(popover.recurrenceSummary).toContainText(
-          "Weekly on Wednesday",
-        );
-        await popover.saveButton.click();
-        await expect(popover.root).toBeHidden();
-        await expect(calendar.event("Planning")).toBeVisible();
-      },
-    );
+    await app.openWeek(wednesday);
+    const newEvent = await app.createEventAt(wednesday, "10:00");
+    await newEvent.setTitle("Planning");
+    await newEvent.repeatEvery("week");
+    await newEvent.expectRecurrence("Weekly on Wednesday");
+    await newEvent.save();
+    await newEvent.expectClosed();
+    await app.expectEvent("Planning");
 
-    const popover = await story.step(
-      'Open "Planning", choose "Edit entire series" and change the start date to Thursday — the repetition still says "Weekly on Wednesday"',
-      async () => {
-        const popover = await calendar.openEvent("Planning");
-        await popover.startEditing("series");
-        await popover.setStartDate(thursday);
-        await expect(popover.startDate).toHaveValue(mediumDate(thursday));
-        await expect(popover.recurrenceSummary).toContainText(
-          "Weekly on Wednesday",
-        );
-        return popover;
-      },
-    );
+    // Open "Planning", choose "Edit entire series" and change the start date to
+    // Thursday — the repetition still says "Weekly on Wednesday"
+    const popover = await app.openEvent("Planning");
+    await popover.edit("series");
+    await popover.setStartDate(thursday);
+    await popover.expectStartDate(thursday);
+    await popover.expectRecurrence("Weekly on Wednesday");
 
-    await story.step(
-      'Click "Update" and reload the week — "Planning" is gone from this week: neither on Wednesday nor on Thursday',
-      async () => {
-        await popover.updateButton.click();
-        await expect(popover.root).toBeHidden();
-        await calendar.goto("timeGridWeek", wednesday);
-        await expect(calendar.event("Lunch")).toBeVisible();
-        // Expected on Thursday: see bugs/01
-      },
-    );
+    // Click "Update" and reload the week — "Planning" is gone from this week:
+    // neither on Wednesday nor on Thursday
+    await popover.update();
+    await popover.expectClosed();
+    await app.openWeek(wednesday);
+    await app.expectEvent("Lunch");
+    // Expected on Thursday: see bugs/01
 
-    await story.step(
-      'Go to next week — "Planning" is back on Wednesday, not on Thursday',
-      async () => {
-        await calendar.goto("timeGridWeek", addDays(wednesday, 7));
-        // Expected on Thursday: see bugs/01
-        await expect(calendar.event("Planning")).toBeVisible();
-      },
-    );
+    // Go to next week — "Planning" is back on Wednesday, not on Thursday
+    await app.openWeek(addDays(wednesday, 7));
+    // Expected on Thursday: see bugs/01
+    await app.expectEvent("Planning");
 
-    const stored = await caldav.findEvents("Planning");
-    expect(stored).toHaveLength(1);
-    expect(stored[0]).toContain(
-      `DTSTART;TZID=Europe/Berlin:${icalDate(thursday)}T100000`,
-    );
+    await server.expectEvent("Planning", {
+      date: thursday,
+      from: "10:00",
+      timeZone: "Europe/Berlin",
+    });
   });
 });

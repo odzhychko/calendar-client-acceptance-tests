@@ -6,16 +6,25 @@ import type {
   TestResult,
   TestStep,
 } from "@playwright/test/reporter";
-import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join, relative } from "node:path";
 import { BUG_ANNOTATIONS, bugOf, type BugOrigin } from "./known-bug.ts";
 import {
+  actionText,
   describeSystem,
   renderCounts,
   renderRunPage,
   renderStoryPage,
   runName,
+  type StoryAction,
   type StoryPage,
+  type StoryStep,
 } from "./story-html.ts";
 import {
   INTROS,
@@ -100,6 +109,125 @@ function failedStep(steps: TestStep[]): TestStep | undefined {
   return undefined;
 }
 
+/** A DSL call (a step of dsl/step.ts) or an expect() of the spec */
+const isAction = (step: TestStep) =>
+  step.category === "test.step" || step.category === "expect";
+
+const actionOf = (step: TestStep, notes: Notes): StoryAction => ({
+  title: step.title,
+  check: step.category === "expect" || step.title.startsWith("Expect "),
+  failed: !!step.error,
+  note: notes.of(step),
+});
+
+const isComment = (line: string) => line.trim().startsWith("//");
+
+/**
+ * The spec's comments, as notes to the steps: a step gets the comment right
+ * above the line that called it, or the one heading the block of code
+ * (between blank lines) it is in. Each comment goes to the first step only.
+ */
+class Notes {
+  private readonly files = new Map<string, string[]>();
+  private readonly used = new Set<string>();
+
+  of(step: TestStep): string | undefined {
+    const location = step.location;
+    if (!location?.file.endsWith(".spec.ts")) return undefined;
+    const lines = this.lines(location.file);
+    const line = (index: number) => lines[index] ?? "";
+    let i = location.line - 2;
+    if (!isComment(line(i))) {
+      // Up to the start of the block: a blank line or a function's body
+      while (
+        i >= 0 &&
+        line(i).trim() !== "" &&
+        !isComment(line(i)) &&
+        !line(i).trimEnd().endsWith("{")
+      ) {
+        i--;
+      }
+      if (!isComment(line(i))) return undefined;
+    }
+    const key = `${location.file}:${i}`;
+    if (this.used.has(key)) return undefined;
+    this.used.add(key);
+    const comment: string[] = [];
+    for (; i >= 0 && isComment(line(i)); i--) {
+      comment.unshift(
+        line(i)
+          .trim()
+          .replace(/^\/\/\s?/, ""),
+      );
+    }
+    return comment.join(" ").trim() || undefined;
+  }
+
+  private lines(file: string): string[] {
+    let lines = this.files.get(file);
+    if (!lines) {
+      try {
+        lines = readFileSync(file, "utf8").split("\n");
+      } catch {
+        lines = [];
+      }
+      this.files.set(file, lines);
+    }
+    return lines;
+  }
+}
+
+/** The title of a story screenshot: "story 03: Click "Update"" → 'Click "Update"' */
+const screenshotTitle = (name: string) =>
+  name.slice(STORY_ATTACHMENT_PREFIX.length).replace(/^\d+: /, "");
+
+/**
+ * The test as text, in order: each UI action that has a screenshot is a
+ * numbered part of the story, the checks and server calls after it are listed
+ * under it; those before the first action (seeding) make the setup.
+ */
+function scriptOf(steps: TestStep[], screenshots: string[]): StoryStep[] {
+  const notes = new Notes();
+  const script: StoryStep[] = [];
+  let part: StoryStep | undefined;
+  for (const step of steps) {
+    if (!isAction(step)) continue;
+    const number = script.filter((p) => p.number).length;
+    if (step.title === screenshots[number]) {
+      part = {
+        title: step.title,
+        number: number + 1,
+        actions: [],
+        failed: !!step.error,
+        note: notes.of(step),
+      };
+      script.push(part);
+      continue;
+    }
+    if (!part) {
+      part = { title: "Setup", actions: [], failed: false };
+      script.push(part);
+    }
+    part.actions.push(actionOf(step, notes));
+    part.failed ||= !!step.error;
+  }
+  return script;
+}
+
+/** The script as markdown: a bold line per part, its actions as a list */
+function scriptMarkdown(script: StoryStep[]): string[] {
+  return script.flatMap((part) => [
+    ...(part.note ? [`*${part.note}*`, ""] : []),
+    `**${part.number ? `${part.number}. ` : ""}${part.title}**${part.failed ? " ❌" : ""}`,
+    "",
+    ...part.actions.flatMap((action) => [
+      ...(action.note ? [`- *${action.note}*`] : []),
+      `- ${actionText(action)}`,
+    ]),
+    ...(part.actions.length ? [""] : []),
+  ]);
+}
+
 /**
  * Writes every test as a "story": the screenshots of its story steps in order, and
  * on failure the failing step, the error and the failure screenshot. Each story is
@@ -175,28 +303,38 @@ export default class StoryReporter implements Reporter {
       steps: [],
     };
 
-    let index = 0;
-    for (const attachment of result.attachments) {
-      if (
-        !attachment.name.startsWith(STORY_ATTACHMENT_PREFIX) ||
-        !attachment.body
-      ) {
-        continue;
+    // The screenshots, in the order of the actions that took them
+    const screenshots = result.attachments.filter(
+      (attachment) =>
+        attachment.name.startsWith(STORY_ATTACHMENT_PREFIX) && attachment.body,
+    );
+    const script = scriptOf(
+      result.steps,
+      screenshots.map((attachment) => screenshotTitle(attachment.name)),
+    );
+    const shots: string[] = [];
+    for (const part of script) {
+      const attachment = part.number && screenshots[part.number - 1];
+      const extension =
+        attachment &&
+        { "image/png": "png", "image/jpeg": "jpg" }[attachment.contentType];
+      if (attachment && attachment.body && extension) {
+        part.image = `${String(part.number).padStart(2, "0")}.${extension}`;
+        writeFileSync(join(folder, part.image), attachment.body);
+        shots.push(
+          `### ${part.number}. ${part.title}`,
+          "",
+          `![${part.title}](${part.image})`,
+          "",
+        );
       }
-      const title = attachment.name
-        .slice(STORY_ATTACHMENT_PREFIX.length)
-        .replace(/^\d+: /, "");
-      lines.push(`## ${++index}. ${title}`, "");
-      const extension = { "image/png": "png", "image/jpeg": "jpg" }[
-        attachment.contentType
-      ];
-      let image: string | undefined;
-      if (extension) {
-        image = `${String(index).padStart(2, "0")}.${extension}`;
-        writeFileSync(join(folder, image), attachment.body);
-        lines.push(`![${title}](${image})`, "");
-      }
-      story.steps.push({ title, image });
+    }
+    story.steps = script;
+    if (script.length) {
+      lines.push("## Steps", "", ...scriptMarkdown(script));
+    }
+    if (shots.length) {
+      lines.push("## Screenshots", "", ...shots);
     }
 
     if (result.status !== "passed") {
@@ -218,7 +356,9 @@ export default class StoryReporter implements Reporter {
       const screenshot = result.attachments.find(
         (a) => a.name === "screenshot" && a.path,
       );
-      if (screenshot?.path) {
+      // A failed story step has its own screenshot, taken as it failed
+      const shown = script.some((part) => part.failed && part.image);
+      if (screenshot?.path && !shown) {
         copyFileSync(screenshot.path, join(folder, "failure.png"));
         failure.screenshot = "failure.png";
         lines.push("![Page at failure](failure.png)", "");

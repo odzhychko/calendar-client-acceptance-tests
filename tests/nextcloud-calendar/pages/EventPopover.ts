@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { mediumDate } from "../../support/dates.ts";
 import { EventEditor } from "./EventEditor.ts";
 
@@ -44,7 +44,7 @@ export async function waitForTitleFocus(title: Locator): Promise<void> {
 }
 
 /** "16:00" → "4:00 PM", as the en-US time fields expect */
-function twelveHourTime(time: string): string {
+export function twelveHourTime(time: string): string {
   const [hours = 0, minutes = 0] = time.split(":").map(Number);
   const suffix = hours < 12 ? "AM" : "PM";
   return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${suffix}`;
@@ -178,11 +178,22 @@ export class EventPopover {
     await waitForTitleFocus(this.title);
   }
 
+  /**
+   * Open the "Edit" menu, unless it is open already. Retries: a click while the
+   * editor is still settling may not open it, and a second click closes it.
+   */
+  async openEditMenu(): Promise<void> {
+    await expect(async () => {
+      if (!(await this.editModeOptions.first().isVisible())) {
+        await this.editMenuButton.click();
+      }
+      await expect(this.editModeOptions.first()).toBeVisible({ timeout: 1000 });
+    }).toPass();
+  }
+
   /** Choose an edit mode from the "Edit" menu (opened if needed), without waiting for editing to start */
   async chooseEditMode(mode: EditMode): Promise<void> {
-    if (!(await this.editModeOptions.first().isVisible())) {
-      await this.editMenuButton.click();
-    }
+    await this.openEditMenu();
     await this.editModeOptions
       .filter({ hasText: editModeLabels[mode] })
       .click();
@@ -277,8 +288,12 @@ export class EventPopover {
 
   /** While editing: click the page next to the popover */
   async clickOutside(): Promise<void> {
-    // While editing, a mask covers the page around the popover
-    await this.page.locator(".modal-mask").click({ position: { x: 5, y: 5 } });
+    // While editing, a mask covers the page around the popover. A dialog that was
+    // just closed (e.g. "Remove modified occurrences?") can still be in the DOM
+    // with its own mask, which is the dialog itself.
+    await this.page
+      .locator(".modal-mask:not([role=dialog])")
+      .click({ position: { x: 5, y: 5 } });
   }
 
   /** In the "Discard changes?" dialog: discard them */

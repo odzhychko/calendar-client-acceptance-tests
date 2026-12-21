@@ -21,7 +21,7 @@ export interface StoryPage {
   retry: number;
   /** The known bug the test fails because of */
   bug?: { label: string; summary: string };
-  steps: { title: string; image?: string }[];
+  steps: StoryStep[];
   failure?: {
     step?: string;
     errors: string[];
@@ -29,6 +29,37 @@ export interface StoryPage {
     /** Command that opens the trace */
     trace?: string;
   };
+}
+
+/** A DSL call or a check made during a test, e.g. 'Open "Team sync" on Wed Dec 23' */
+export interface StoryAction {
+  title: string;
+  /** An assertion ("Expect …") rather than something the user does */
+  check: boolean;
+  failed: boolean;
+  /** The spec's comment that introduces this action */
+  note?: string;
+}
+
+/**
+ * A part of a test's story: a story step, with its screenshot, or the actions
+ * between story steps (setup before the first, checks after the last), which
+ * have neither a number nor a screenshot.
+ */
+export interface StoryStep {
+  title: string;
+  /** Of a story step: its number, 1-based */
+  number?: number;
+  image?: string;
+  actions: StoryAction[];
+  failed: boolean;
+  /** The spec's comment that introduces this part */
+  note?: string;
+}
+
+/** An action as a line of text, e.g. "✓ Expect the grid to show …" */
+export function actionText(action: StoryAction): string {
+  return `${action.failed ? "✕ " : action.check ? "✓ " : ""}${action.title}`;
 }
 
 export interface StoryLink {
@@ -219,14 +250,32 @@ ${story.bug ? `<div class="bugnote"><b>${esc(story.bug.label)}:</b> ${esc(story.
       ? `<a href="${esc(src)}" target="_blank" title="Open the full-size screenshot"><img src="${esc(src)}" alt="${esc(alt)}" width="1440" height="900" loading="lazy"></a>`
       : "";
 
+  const stories = story.steps.filter((step) => step.number).length;
+  const actions = (step: StoryStep) =>
+    step.actions.length
+      ? `<ul class="acts">${step.actions
+          .map(
+            (action) =>
+              (action.note ? `<li class="note">${esc(action.note)}</li>` : "") +
+              `<li class="${action.failed ? "failed" : action.check ? "check" : "do"}">${esc(action.title)}</li>`,
+          )
+          .join("")}</ul>`
+      : "";
   story.steps.forEach((step, i) => {
-    const id = `step-${i + 1}`;
+    const id = step.number ? `step-${step.number}` : `part-${i + 1}`;
+    const kind = step.failed ? ' class="fail"' : "";
+    const thumb = step.image
+      ? `<img src="${esc(step.image)}" alt="" loading="lazy">`
+      : `<span class="thumb${step.number ? "" : " text"}">${step.number ? "" : "no screenshot"}</span>`;
     items.push(
-      `<li data-id="${id}">${step.image ? `<img src="${esc(step.image)}" alt="" loading="lazy">` : '<span class="thumb"></span>'}` +
-        `<span><b>${i + 1}.</b> ${esc(step.title)}</span></li>`,
+      `<li data-id="${id}"${kind}>${thumb}` +
+        `<span>${step.note ? `<i class="note">${esc(step.note)}</i>` : ""}${step.number ? `<b>${step.number}.</b> ` : ""}${esc(step.title)}${actions(step)}</span></li>`,
     );
     stages.push(
-      `<figure id="${id}" hidden><figcaption><b>${i + 1} / ${story.steps.length}</b> ${esc(step.title)}</figcaption>` +
+      `<figure id="${id}"${kind} hidden>` +
+        (step.note ? `<p class="note">${esc(step.note)}</p>` : "") +
+        `<figcaption>${step.number ? `<b>${step.number} / ${stories}</b> ` : ""}${esc(step.title)}</figcaption>` +
+        actions(step) +
         `<div class="pic">${image(step.image, step.title)}</div></figure>`,
     );
   });
@@ -477,12 +526,22 @@ h1 .out{font-weight:400} .meta{font-size:12px;color:#59636e}
 .keys{font-size:12px;color:#59636e;margin-top:4px} .keys kbd{margin:0 1px}
 .viewer{flex:1;min-height:0;display:grid;grid-template-columns:minmax(260px,360px) 1fr}
 .steps{list-style:none;margin:0;padding:8px;overflow:auto;border-right:1px solid #d1d9e0;background:#f6f8fa}
-.steps li{display:grid;grid-template-columns:96px 1fr;gap:10px;align-items:start;padding:6px;border-radius:6px;cursor:pointer;font-size:13px;line-height:1.35}
-.steps li:hover{background:#eaeef2}
+.steps>li{display:grid;grid-template-columns:96px 1fr;gap:10px;align-items:start;padding:6px;border-radius:6px;cursor:pointer;font-size:13px;line-height:1.35}
+.steps>li:hover{background:#eaeef2}
 .steps li.cur{background:#ddf4ff;box-shadow:inset 3px 0 #0969da}
 .steps li img,.steps .thumb{border:1px solid #d1d9e0;border-radius:3px}
 .steps .thumb{aspect-ratio:16/10;display:grid;place-items:center;color:#cf222e}
 .steps li b{color:#59636e}
+.steps .thumb.text{color:#59636e;font-size:11px}
+.acts{list-style:none;margin:3px 0 0;padding:0;font-size:12px;color:#59636e}
+.acts li{padding-left:14px;text-indent:-14px}
+.acts li::before{display:inline-block;width:14px;text-indent:0;content:"›"}
+.acts li.check::before{content:"✓";color:#1a7f37}
+.acts li.failed{color:#cf222e} .acts li.failed::before{content:"✕"}
+.acts li.note{font-style:italic;padding-left:0;text-indent:0;margin-top:2px;color:#59636e} .acts li.note::before{content:none}
+.steps i.note{display:block;color:#59636e;margin-bottom:2px;font-size:12px}
+.stage p.note{margin:0 0 4px;font-style:italic;color:#59636e;font-size:14px}
+.stage .acts{font-size:13px;margin:0 0 10px}
 .steps li.fail b,.steps li.fail{color:#cf222e}
 .steps li.fail.cur{background:#ffebe9;box-shadow:inset 3px 0 #cf222e}
 .stage{min-width:0;min-height:0;display:flex;flex-direction:column;padding:12px 20px}
@@ -509,12 +568,13 @@ h1 .out{font-weight:400} .meta{font-size:12px;color:#59636e}
  .steps li.fail,.steps li.fail b,.stage .fail figcaption,.stage .fail figcaption b{color:#f85149}
  .steps li.fail.cur{background:#25171c;box-shadow:inset 3px 0 #f85149}
  .stage pre{background:#151b23}
+ .acts li.check::before{color:#3fb950} .acts li.failed{color:#f85149}
 }
 `;
 
 const STORY_JS = `
 (() => {
-  const items = [...document.querySelectorAll('.steps li')];
+  const items = [...document.querySelectorAll('.steps > li')];
   let current = 0;
   const show = (n, scroll = true) => {
     if (!items.length) return;

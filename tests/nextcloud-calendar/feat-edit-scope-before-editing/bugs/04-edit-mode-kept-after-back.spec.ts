@@ -1,8 +1,6 @@
 import { thisWeek } from "../../../support/dates.ts";
-import { splitEvent, vevent } from "../../../support/ical.ts";
 import { knownBug } from "../../../support/known-bug.ts";
-import { expect, test } from "../../fixtures.ts";
-import { editModeHints } from "../../pages/EventPopover.ts";
+import { test } from "../../fixtures.ts";
 
 // Bug: after leaving the editor with the browser's Back button, the same
 // occurrence can no longer be edited until another event is opened or the
@@ -42,54 +40,40 @@ test.describe("04 Edit mode kept after Back", () => {
       "branch",
       "After leaving the editor with Back, the chosen edit mode stays, so the same occurrence cannot be edited again",
     ),
-    async ({ caldav, calendar, story }) => {
+    async ({ server, app }) => {
       // Every day from Monday to Friday this week
       const wednesday = thisWeek("wednesday");
-      await caldav.putEvent(
-        vevent({
-          summary: "Team sync",
-          date: thisWeek("monday"),
-          from: "14:00",
-          to: "15:00",
-          rrule: "FREQ=DAILY;COUNT=5",
-        }),
-      );
+      await server.addEvent({
+        summary: "Team sync",
+        date: thisWeek("monday"),
+        from: "14:00",
+        to: "15:00",
+        rrule: "FREQ=DAILY;COUNT=5",
+      });
 
-      const popover = await story.step(
-        'Open Wednesday\'s "Team sync" and choose "Edit this occurrence" — the popover is editing',
-        async () => {
-          await calendar.goto("timeGridWeek", wednesday);
-          const popover = await calendar.openEvent("Team sync", wednesday);
-          await popover.startEditing("occurrence");
-          await expect(popover.editModeHint).toHaveText(
-            editModeHints.occurrence,
-          );
-          return popover;
-        },
-      );
+      // Open Wednesday's "Team sync" and choose "Edit this occurrence" — the
+      // popover is editing
+      await app.openWeek(wednesday);
+      const popover = await app.openEvent("Team sync", wednesday);
+      await popover.edit("occurrence");
+      await popover.expectEditMode("occurrence");
 
-      await story.step(
-        "Press the browser's Back button without changing anything — the popover closes",
-        async () => {
-          await calendar.back();
-          await expect(popover.root).toBeHidden();
-        },
-      );
+      // Press the browser's Back button without changing anything — the popover
+      // closes
+      await app.back();
+      await popover.expectClosed();
 
-      await story.step(
-        'Open Wednesday\'s "Team sync" again and choose "Edit this occurrence" — the popover is editing again',
-        async () => {
-          const again = await calendar.openEvent("Team sync", wednesday);
-          await again.chooseEditMode("occurrence");
-          await expect(again.editModeHint).toHaveText(editModeHints.occurrence);
-          await expect(again.updateButton).toBeVisible();
-        },
-      );
+      // Open Wednesday's "Team sync" again and choose "Edit this occurrence" —
+      // the popover is editing again
+      const again = await app.openEvent("Team sync", wednesday);
+      await again.chooseEditMode("occurrence");
+      await again.expectEditMode("occurrence");
+      await again.expectUpdateButton();
 
       // Nothing was changed, so nothing was stored
-      const stored = await caldav.findEvents("Team sync");
-      expect(stored).toHaveLength(1);
-      expect(splitEvent(stored[0]).exceptions).toHaveLength(0);
+      await server.expectEvent("Team sync", {
+        exceptions: [],
+      });
     },
   );
 
@@ -99,58 +83,44 @@ test.describe("04 Edit mode kept after Back", () => {
       "branch",
       "After leaving the editor with Back, the chosen edit mode stays, so the same occurrence cannot be edited again",
     ),
-    async ({ caldav, calendar, story }) => {
+    async ({ server, app }) => {
       // Every day from Monday to Friday this week
       const wednesday = thisWeek("wednesday");
-      await caldav.putEvent(
-        vevent({
-          summary: "Team sync",
-          date: thisWeek("monday"),
-          from: "14:00",
-          to: "15:00",
-          rrule: "FREQ=DAILY;COUNT=5",
-        }),
-      );
+      await server.addEvent({
+        summary: "Team sync",
+        date: thisWeek("monday"),
+        from: "14:00",
+        to: "15:00",
+        rrule: "FREQ=DAILY;COUNT=5",
+      });
 
-      const popover = await story.step(
-        'Open Wednesday\'s "Team sync", choose "Edit entire series", change the title to "Team sync (renamed)" and click "More details" — the full editor shows the new title',
-        async () => {
-          await calendar.goto("timeGridWeek", wednesday);
-          const popover = await calendar.openEvent("Team sync", wednesday);
-          await popover.startEditing("series");
-          await popover.title.fill("Team sync (renamed)");
-          const editor = await popover.moreDetails();
-          await expect(editor.title).toHaveValue("Team sync (renamed)");
-          return popover;
-        },
-      );
+      // Open Wednesday's "Team sync", choose "Edit entire series", change the
+      // title to "Team sync (renamed)" and click "More details" — the full
+      // editor shows the new title
+      await app.openWeek(wednesday);
+      const popover = await app.openEvent("Team sync", wednesday);
+      await popover.edit("series");
+      await popover.setTitle("Team sync (renamed)");
+      const editor = await popover.moreDetails();
+      await editor.expectTitle("Team sync (renamed)");
 
-      await story.step(
-        'Press the browser\'s Back button — the popover shows "Team sync", not the unsaved title',
-        async () => {
-          await calendar.back();
-          await expect(popover.editMenuButton).toBeVisible();
-          await expect(popover.root).toContainText("Team sync");
-          await expect(popover.root).not.toContainText("Team sync (renamed)");
-        },
-      );
+      // Press the browser's Back button — the popover shows "Team sync", not
+      // the unsaved title
+      await app.back();
+      await popover.expectEditMenu();
+      await popover.expectShows("Team sync");
+      await popover.expectDoesNotShow("Team sync (renamed)");
 
-      await story.step(
-        'Choose "Edit this occurrence" — the popover is editing',
-        async () => {
-          await popover.chooseEditMode("occurrence");
-          await expect(popover.editModeHint).toHaveText(
-            editModeHints.occurrence,
-          );
-          await expect(popover.updateButton).toBeVisible();
-        },
-      );
+      // Choose "Edit this occurrence" — the popover is editing
+      await popover.chooseEditMode("occurrence");
+      await popover.expectEditMode("occurrence");
+      await popover.expectUpdateButton();
 
       // Back saves nothing
-      expect(await caldav.findEvents("Team sync (renamed)")).toHaveLength(0);
-      const stored = await caldav.findEvents("Team sync");
-      expect(stored).toHaveLength(1);
-      expect(splitEvent(stored[0]).exceptions).toHaveLength(0);
+      await server.expectNoEvent("Team sync (renamed)");
+      await server.expectEvent("Team sync", {
+        exceptions: [],
+      });
     },
   );
 });

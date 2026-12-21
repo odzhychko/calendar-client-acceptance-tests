@@ -112,7 +112,8 @@ export class CalendarPage {
   }
 
   /**
-   * Drag an event (see event()) in a time grid view so that it starts at another date and time
+   * Drag an event (see event()) in a time grid view so that it starts at another date and time;
+   * waits until the client has saved it
    *
    * @param date YYYY-MM-DD, must be in the displayed range
    * @param time HH:MM in the browser's time zone, on a half hour
@@ -124,14 +125,17 @@ export class CalendarPage {
     }
     // Grabbed in its first half hour, the event starts where that lands
     const target = await this.slotCenter(date, time);
-    await this.drag(
-      { x: box.x + box.width / 2, y: box.y + 5 },
-      { x: target.x, y: target.y },
+    await this.savedAfter(() =>
+      this.drag(
+        { x: box.x + box.width / 2, y: box.y + 5 },
+        { x: target.x, y: target.y },
+      ),
     );
   }
 
   /**
-   * Drag the lower edge of an event (see event()) in a time grid view to change its end
+   * Drag the lower edge of an event (see event()) in a time grid view to change its end;
+   * waits until the client has saved it
    *
    * @param time new end, HH:MM in the browser's time zone, on a half hour
    */
@@ -149,10 +153,27 @@ export class CalendarPage {
       await this.columnDateAt(center),
       lastSlot,
     );
-    await this.drag(
-      { x: center, y: box.y + box.height - 2 },
-      { x: center, y: target.y },
+    await this.savedAfter(() =>
+      this.drag(
+        { x: center, y: box.y + box.height - 2 },
+        { x: center, y: target.y },
+      ),
     );
+  }
+
+  /**
+   * Run a grid interaction that saves the event, and wait until the server has
+   * answered: the client re-renders the event then, and a step started earlier
+   * can miss it or click it while it is replaced.
+   */
+  private async savedAfter(action: () => Promise<void>): Promise<void> {
+    const saved = this.page.waitForResponse(
+      (response) =>
+        response.request().method() === "PUT" &&
+        response.url().includes("/remote.php/dav/calendars/"),
+    );
+    await action();
+    await saved;
   }
 
   /** The middle of a half-hour slot in a time grid view */

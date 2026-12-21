@@ -1,7 +1,5 @@
 import { thisWeek } from "../../../support/dates.ts";
-import { splitEvent, vevent } from "../../../support/ical.ts";
-import { expect, test } from "../../fixtures.ts";
-import { editModeHints } from "../../pages/EventPopover.ts";
+import { test } from "../../fixtures.ts";
 
 // Bug: after choosing an edit mode in the popover, "More details" opens the
 // full editor read-only, with the "Edit" menu, as if no mode had been chosen.
@@ -29,55 +27,39 @@ import { editModeHints } from "../../pages/EventPopover.ts";
 
 test.describe("07 More details drops the edit mode", () => {
   test('Choose "entire series" in the popover, change the title, click "More details" — the full editor keeps the mode and the new title', async ({
-    caldav,
-    calendar,
-    story,
+    server,
+    app,
   }) => {
     // Every day from Monday to Friday this week
     const wednesday = thisWeek("wednesday");
-    await caldav.putEvent(
-      vevent({
-        summary: "Team sync",
-        date: thisWeek("monday"),
-        from: "14:00",
-        to: "15:00",
-        rrule: "FREQ=DAILY;COUNT=5",
-      }),
-    );
+    await server.addEvent({
+      summary: "Team sync",
+      date: thisWeek("monday"),
+      from: "14:00",
+      to: "15:00",
+      rrule: "FREQ=DAILY;COUNT=5",
+    });
 
-    const popover = await story.step(
-      'Open Wednesday\'s "Team sync", choose "Edit entire series" and change the title to "Team sync (new format)"',
-      async () => {
-        await calendar.goto("timeGridWeek", wednesday);
-        const popover = await calendar.openEvent("Team sync", wednesday);
-        await popover.startEditing("series");
-        await popover.title.fill("Team sync (new format)");
-        return popover;
-      },
-    );
+    await app.openWeek(wednesday);
+    const popover = await app.openEvent("Team sync", wednesday);
+    await popover.edit("series");
+    await popover.setTitle("Team sync (new format)");
 
-    const editor = await story.step(
-      'Click "More details" — the full editor is in "entire series" and shows "Team sync (new format)"',
-      async () => {
-        const editor = await popover.moreDetails();
-        await expect(editor.editModeHint).toHaveText(editModeHints.series);
-        await expect(editor.title).toHaveValue("Team sync (new format)");
-        await expect(editor.editMenuButton).toBeHidden();
-        return editor;
-      },
-    );
+    // Click "More details" — the full editor is in "entire series" and shows
+    // "Team sync (new format)"
+    const editor = await popover.moreDetails();
+    await editor.expectEditMode("series");
+    await editor.expectTitle("Team sync (new format)");
+    await editor.expectNoEditMenu();
 
-    await story.step(
-      'Click "Update" — the editor closes; all five days show "Team sync (new format)"',
-      async () => {
-        await editor.updateButton.click();
-        await expect(editor.root).toBeHidden();
-        await expect(calendar.event("Team sync (new format)")).toHaveCount(5);
-      },
-    );
+    // Click "Update" — the editor closes; all five days show "Team sync (new
+    // format)"
+    await editor.update();
+    await editor.expectClosed();
+    await app.expectEventCount("Team sync (new format)", 5);
 
-    const stored = await caldav.findEvents("Team sync (new format)");
-    expect(stored).toHaveLength(1);
-    expect(splitEvent(stored[0]).exceptions).toHaveLength(0);
+    await server.expectEvent("Team sync (new format)", {
+      exceptions: [],
+    });
   });
 });

@@ -88,20 +88,68 @@ export function icalDate(date: string): string {
  * since the epoch, as the calendar's addresses identify occurrences
  */
 export function unixTime(date: string, time: string): number {
-  const asUtc = Date.parse(`${date}T${time}:00Z`);
+  return zonedTimeToEpoch(date, time, TIME_ZONE) / 1000;
+}
+
+/** The offset of a time zone from UTC at a moment (milliseconds since the epoch), in minutes */
+function offsetMinutes(timeZone: string, epoch: number): number {
   // e.g. "GMT+01:00"; just "GMT" for UTC itself
   const offset =
     new Intl.DateTimeFormat("en-US", {
-      timeZone: TIME_ZONE,
+      timeZone,
       timeZoneName: "longOffset",
     })
-      .formatToParts(asUtc)
+      .formatToParts(epoch)
       .find((part) => part.type === "timeZoneName")?.value ?? "GMT";
   const [, sign = "+", hours = "0", minutes = "0"] =
     /^GMT([+-])(\d{2}):(\d{2})$/.exec(offset) ?? [];
-  const offsetMinutes =
-    (sign === "-" ? -1 : 1) * (Number(hours) * 60 + Number(minutes));
-  return (asUtc - offsetMinutes * 60_000) / 1000;
+  return (sign === "-" ? -1 : 1) * (Number(hours) * 60 + Number(minutes));
+}
+
+/**
+ * A wall-clock time (HH:MM or HH:MM:SS) on a date (YYYY-MM-DD) in a time zone,
+ * in milliseconds since the epoch
+ */
+export function zonedTimeToEpoch(
+  date: string,
+  time: string,
+  timeZone: string,
+): number {
+  const seconds = time.length === 5 ? `${time}:00` : time;
+  const asUtc = Date.parse(`${date}T${seconds}Z`);
+  // Again with the offset at the result, in case it lies across a DST change
+  const first = asUtc - offsetMinutes(timeZone, asUtc) * 60_000;
+  return asUtc - offsetMinutes(timeZone, first) * 60_000;
+}
+
+/**
+ * A moment (milliseconds since the epoch) as a date (YYYY-MM-DD) and a
+ * wall-clock time in the browser's time zone (HH:MM, or HH:MM:SS if the
+ * seconds are not 0)
+ */
+export function epochToBrowserTime(epoch: number): {
+  date: string;
+  time: string;
+} {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: TIME_ZONE,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    })
+      .formatToParts(epoch)
+      .map((part) => [part.type, part.value]),
+  );
+  const seconds = parts.second === "00" ? "" : `:${parts.second}`;
+  return {
+    date: `${parts.year}-${parts.month}-${parts.day}`,
+    time: `${parts.hour}:${parts.minute}${seconds}`,
+  };
 }
 
 /**

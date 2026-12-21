@@ -1,6 +1,5 @@
-import { longDate, thisWeek } from "../../../support/dates.ts";
-import { splitEvent, vevent } from "../../../support/ical.ts";
-import { expect, test } from "../../fixtures.ts";
+import { thisWeek } from "../../../support/dates.ts";
+import { test } from "../../fixtures.ts";
 
 // Bug: a change made in "entire series" and then abandoned stays in the
 // series, in the browser, and is saved along with the next change to the
@@ -26,84 +25,57 @@ import { expect, test } from "../../fixtures.ts";
 
 test.describe("05 Series change left after Duplicate", () => {
   test('Rename the series in "entire series", duplicate it and discard the copy, then change Thursday — the series keeps its title', async ({
-    caldav,
-    calendar,
-    story,
+    server,
+    app,
   }) => {
     // Every day from Monday to Friday this week
     const wednesday = thisWeek("wednesday");
     const thursday = thisWeek("thursday");
-    await caldav.putEvent(
-      vevent({
-        summary: "Team sync",
-        date: thisWeek("monday"),
-        from: "14:00",
-        to: "15:00",
-        rrule: "FREQ=DAILY;COUNT=5",
-      }),
-    );
+    await server.addEvent({
+      summary: "Team sync",
+      date: thisWeek("monday"),
+      from: "14:00",
+      to: "15:00",
+      rrule: "FREQ=DAILY;COUNT=5",
+    });
 
-    const popover = await story.step(
-      'Open Wednesday\'s "Team sync", choose "Edit entire series" and change the title to "Team sync (renamed)"',
-      async () => {
-        await calendar.goto("timeGridWeek", wednesday);
-        const popover = await calendar.openEvent("Team sync", wednesday);
-        await popover.startEditing("series");
-        await popover.title.fill("Team sync (renamed)");
-        return popover;
-      },
-    );
+    await app.openWeek(wednesday);
+    const popover = await app.openEvent("Team sync", wednesday);
+    await popover.edit("series");
+    await popover.setTitle("Team sync (renamed)");
 
-    await story.step(
-      'Click "Actions" › "Duplicate" — the popover shows an unsaved copy, "Team sync (renamed)"',
-      async () => {
-        await popover.duplicate();
-        await expect(popover.saveButton).toBeVisible();
-        await expect(popover.title).toHaveValue("Team sync (renamed)");
-      },
-    );
+    // Click "Actions" › "Duplicate" — the popover shows an unsaved copy, "Team
+    // sync (renamed)"
+    await popover.duplicate();
+    await popover.expectSaveButton();
+    await popover.expectTitle("Team sync (renamed)");
 
-    await story.step(
-      'Click outside the popover and discard the copy — every day still shows "Team sync"',
-      async () => {
-        await popover.clickOutside();
-        await popover.discardChanges();
-        await expect(popover.root).toBeHidden();
-        await expect(calendar.event("Team sync")).toHaveCount(5);
-      },
-    );
+    // Click outside the popover and discard the copy — every day still shows
+    // "Team sync"
+    await popover.clickOutside();
+    await popover.discardChanges();
+    await popover.expectClosed();
+    await app.expectEventCount("Team sync", 5);
 
-    const thursdayPopover = await story.step(
-      'Open Thursday\'s "Team sync", choose "Edit this occurrence" and set the location to "Room 2"',
-      async () => {
-        const thursdayPopover = await calendar.openEvent("Team sync", thursday);
-        await thursdayPopover.startEditing("occurrence");
-        await thursdayPopover.locationInput.fill("Room 2");
-        return thursdayPopover;
-      },
-    );
+    const thursdayPopover = await app.openEvent("Team sync", thursday);
+    await thursdayPopover.edit("occurrence");
+    await thursdayPopover.setLocation("Room 2");
 
-    await story.step(
-      'Click "Update" — the popover closes; only Thursday changes; every day is still called "Team sync"',
-      async () => {
-        await thursdayPopover.updateButton.click();
-        await expect(thursdayPopover.root).toBeHidden();
-        await expect(calendar.event("Team sync (renamed)")).toHaveCount(0);
-        await expect(calendar.event("Team sync")).toHaveCount(5);
-        await expect(
-          calendar.event("Team sync", thursday),
-        ).toHaveAccessibleName(
-          `Team sync, ${longDate(thursday)} at 2:00 PM to 3:00 PM`,
-        );
-      },
-    );
+    // Click "Update" — the popover closes; only Thursday changes; every day is
+    // still called "Team sync"
+    await thursdayPopover.update();
+    await thursdayPopover.expectClosed();
+    await app.expectNoEvent("Team sync (renamed)");
+    await app.expectEventCount("Team sync", 5);
+    await app.expectEvent("Team sync", thursday, {
+      from: "14:00",
+      to: "15:00",
+    });
 
     // The series keeps its title; Thursday got the location
-    const stored = await caldav.findEvents("Team sync");
-    expect(stored).toHaveLength(1);
-    expect(stored[0]).not.toContain("Team sync (renamed)");
-    const { exceptions } = splitEvent(stored[0]);
-    expect(exceptions).toHaveLength(1);
-    expect(exceptions[0]).toContain("LOCATION:Room 2");
+    await server.expectEvent("Team sync", {
+      summary: "Team sync",
+      exceptions: [{ summary: "Team sync", location: "Room 2" }],
+    });
   });
 });

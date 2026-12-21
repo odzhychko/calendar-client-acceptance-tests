@@ -1,7 +1,5 @@
-import { icalDate, longDate, thisWeek } from "../../../support/dates.ts";
-import { splitEvent, vevent } from "../../../support/ical.ts";
-import { expect, test } from "../../fixtures.ts";
-import { editModeLabels } from "../../pages/EventPopover.ts";
+import { thisWeek } from "../../../support/dates.ts";
+import { test } from "../../fixtures.ts";
 
 // Exploratory session. Charter: the PR does not mention changing occurrences
 // in the grid (drag & drop, resize). Which scope do they use, and how do the
@@ -13,99 +11,60 @@ import { editModeLabels } from "../../pages/EventPopover.ts";
 
 test.describe("01 Drag and resize in the grid", () => {
   test("Drag and resize occurrences of a recurring event, then rename the series", async ({
-    caldav,
-    calendar,
-    story,
+    server,
+    app,
   }) => {
     // Every day from Monday to Friday this week
     const tuesday = thisWeek("tuesday");
     const wednesday = thisWeek("wednesday");
     const thursday = thisWeek("thursday");
-    await caldav.putEvent(
-      vevent({
-        summary: "Team sync",
-        date: thisWeek("monday"),
-        from: "14:00",
-        to: "15:00",
-        rrule: "FREQ=DAILY;COUNT=5",
-      }),
-    );
+    await server.addEvent({
+      summary: "Team sync",
+      date: thisWeek("monday"),
+      from: "14:00",
+      to: "15:00",
+      rrule: "FREQ=DAILY;COUNT=5",
+    });
 
-    await story.step(
-      'Drag Wednesday\'s "Team sync" to Thursday 4:00 PM — it moves, without asking which occurrences to change',
-      async () => {
-        await calendar.goto("timeGridWeek", wednesday);
-        await calendar.dragEvent(
-          calendar.event("Team sync", wednesday),
-          thursday,
-          "16:00",
-        );
-        await expect(calendar.event("Team sync", wednesday)).toHaveCount(0);
-        await expect(calendar.event("Team sync", thursday)).toHaveCount(2);
-      },
-    );
+    // Drag Wednesday's "Team sync" to Thursday 4:00 PM — it moves, without
+    // asking which occurrences to change
+    await app.openWeek(wednesday);
+    await app.dragEvent("Team sync", wednesday, thursday, "16:00");
+    await app.expectNoEvent("Team sync", wednesday);
+    await app.expectEventCount("Team sync", 2, thursday);
 
-    await story.step(
-      'Drag the lower edge of Tuesday\'s "Team sync" to 4:00 PM — it ends at 4:00 PM, without asking',
-      async () => {
-        await calendar.resizeEvent(
-          calendar.event("Team sync", tuesday),
-          "16:00",
-        );
-        await expect(calendar.event("Team sync", tuesday)).toHaveAttribute(
-          "aria-label",
-          `Team sync, ${longDate(tuesday)} at 2:00 PM to 4:00 PM`,
-        );
-      },
-    );
+    // Drag the lower edge of Tuesday's "Team sync" to 4:00 PM — it ends at 4:00
+    // PM, without asking
+    await app.resizeEvent("Team sync", tuesday, "16:00");
+    await app.expectEvent("Team sync", tuesday, {
+      from: "14:00",
+      to: "16:00",
+    });
 
-    const popover = await story.step(
-      'Open Tuesday\'s "Team sync" and click "Edit" — like any changed occurrence, it offers "this occurrence" and "entire series" only',
-      async () => {
-        const popover = await calendar.openEvent("Team sync", tuesday);
-        await popover.editMenuButton.click();
-        await expect(popover.editModeOptions).toHaveText([
-          editModeLabels.occurrence,
-          editModeLabels.series,
-        ]);
-        return popover;
-      },
-    );
+    // Open Tuesday's "Team sync" and click "Edit" — like any changed
+    // occurrence, it offers "this occurrence" and "entire series" only
+    const popover = await app.openEvent("Team sync", tuesday);
+    await popover.openEditMenu();
+    await popover.expectEditModeChoices(["occurrence", "series"]);
 
-    await story.step(
-      'Choose "Edit entire series", change the title to "Daily sync" and click "Update" — the popover closes',
-      async () => {
-        await popover.editModeOptions
-          .filter({ hasText: editModeLabels.series })
-          .click();
-        await popover.title.fill("Daily sync");
-        await popover.updateButton.click();
-        await expect(popover.root).toBeHidden();
-      },
-    );
+    // Choose "Edit entire series", change the title to "Daily sync" and click
+    // "Update" — the popover closes
+    await popover.chooseEditMode("series");
+    await popover.setTitle("Daily sync");
+    await popover.update();
+    await popover.expectClosed();
 
-    await story.step(
-      'Monday, Thursday and Friday are "Daily sync"; the resized and the moved occurrence keep "Team sync"',
-      async () => {
-        await expect(calendar.event("Daily sync")).toHaveCount(3);
-      },
-    );
+    // Monday, Thursday and Friday are "Daily sync"; the resized and the moved
+    // occurrence keep "Team sync"
+    await app.expectEventCount("Daily sync", 3);
+    await app.expectEvent("Team sync", tuesday);
+    await app.expectEvent("Team sync", thursday);
 
-    const stored = await caldav.findEvents("Daily sync");
-    expect(stored).toHaveLength(1);
-    const { exceptions } = splitEvent(stored[0]);
-    expect(exceptions).toHaveLength(2);
-    const moved = exceptions.find((e) =>
-      e.includes(`RECURRENCE-ID;TZID=Europe/Berlin:${icalDate(wednesday)}`),
-    );
-    expect(moved).toContain(
-      `DTSTART;TZID=Europe/Berlin:${icalDate(thursday)}T160000`,
-    );
-    const resized = exceptions.find((e) =>
-      e.includes(`RECURRENCE-ID;TZID=Europe/Berlin:${icalDate(tuesday)}`),
-    );
-    expect(resized).toContain(
-      `DTEND;TZID=Europe/Berlin:${icalDate(tuesday)}T160000`,
-    );
+    await server.expectEvent("Daily sync", {
+      exceptions: [
+        { occurrence: { date: tuesday }, endDate: tuesday, to: "16:00" },
+        { occurrence: { date: wednesday }, date: thursday, from: "16:00" },
+      ],
+    });
   });
 });

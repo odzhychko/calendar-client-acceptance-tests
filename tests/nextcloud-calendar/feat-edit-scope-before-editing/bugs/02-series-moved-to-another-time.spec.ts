@@ -1,11 +1,5 @@
-import {
-  icalDate,
-  icalUtc,
-  longDate,
-  thisWeek,
-} from "../../../support/dates.ts";
-import { splitEvent, vevent } from "../../../support/ical.ts";
-import { expect, test } from "../../fixtures.ts";
+import { icalUtc, thisWeek } from "../../../support/dates.ts";
+import { test } from "../../fixtures.ts";
 
 // Bug: moving a series to another time in "entire series" leaves what refers
 // to its occurrences at the old time.
@@ -41,186 +35,143 @@ import { expect, test } from "../../fixtures.ts";
 
 test.describe("02 Series moved to another time", () => {
   test('Move a series with a changed occurrence to 3:00 PM in "entire series" — the changed occurrence stays, without asking', async ({
-    caldav,
-    calendar,
-    story,
+    server,
+    app,
   }) => {
     // Every day from Monday to Friday this week at 14:00; Thursday's
     // occurrence was moved to 16:00 and renamed
     const monday = thisWeek("monday");
     const thursday = thisWeek("thursday");
-    await caldav.putEvent(
-      vevent({
-        summary: "Team sync",
-        date: monday,
-        from: "14:00",
-        to: "15:00",
-        rrule: "FREQ=DAILY;COUNT=5",
-        exceptions: [
-          {
-            occurrence: thursday,
-            from: "16:00",
-            to: "17:00",
-            summary: "Team sync (moved)",
-          },
-        ],
-      }),
-    );
+    await server.addEvent({
+      summary: "Team sync",
+      date: monday,
+      from: "14:00",
+      to: "15:00",
+      rrule: "FREQ=DAILY;COUNT=5",
+      exceptions: [
+        {
+          occurrence: thursday,
+          from: "16:00",
+          to: "17:00",
+          summary: "Team sync (moved)",
+        },
+      ],
+    });
 
-    const popover = await story.step(
-      'Open Monday\'s "Team sync" — Thursday\'s is "Team sync (moved)" at 4:00 PM; choose "Edit entire series" and change the start time to 3:00 PM',
-      async () => {
-        await calendar.goto("timeGridWeek", monday);
-        await expect(
-          calendar.event("Team sync (moved)", thursday),
-        ).toBeVisible();
-        const popover = await calendar.openEvent("Team sync", monday);
-        await popover.startEditing("series");
-        await popover.setStartTime("15:00");
-        return popover;
-      },
-    );
+    // Thursday's is "Team sync (moved)" at 4:00 PM
+    await app.openWeek(monday);
+    await app.expectEvent("Team sync (moved)", thursday, {
+      from: "16:00",
+      to: "17:00",
+    });
+    const popover = await app.openEvent("Team sync", monday);
+    await popover.edit("series");
+    await popover.setStartTime("15:00");
 
-    await story.step(
-      'Click "Update" — it saves without asking to remove changed occurrences, and the popover closes',
-      async () => {
-        await popover.updateButton.click();
-        // The popover closes as the occurrence it was opened on (Monday at
-        // 14:00) moved; the question would keep it open
-        await expect(popover.root).toBeHidden();
-        await expect(popover.removeModifiedOccurrencesDialog).toBeHidden();
-      },
-    );
+    // Click "Update" — it saves without asking to remove changed occurrences,
+    // and the popover closes
+    await popover.update();
+    // The popover closes as the occurrence it was opened on (Monday at
+    // 14:00) moved; the question would keep it open
+    await popover.expectClosed();
+    await popover.expectNotAskedToRemoveModifiedOccurrences();
 
-    await story.step(
-      '"Team sync" is at 3:00 PM; Thursday\'s "Team sync (moved)" keeps 4:00 PM',
-      async () => {
-        await expect(calendar.event("Team sync", monday)).toHaveAccessibleName(
-          `Team sync, ${longDate(monday)} at 3:00 PM to 4:00 PM`,
-        );
-        await expect(
-          calendar.event("Team sync (moved)", thursday),
-        ).toHaveAccessibleName(
-          `Team sync (moved), ${longDate(thursday)} at 4:00 PM to 5:00 PM`,
-        );
-        await expect(calendar.event("Team sync", thursday)).toHaveCount(0);
-      },
-    );
+    // "Team sync" is at 3:00 PM; Thursday's "Team sync (moved)" keeps 4:00 PM
+    await app.expectEvent("Team sync", monday, {
+      from: "15:00",
+      to: "16:00",
+    });
+    await app.expectEvent("Team sync (moved)", thursday, {
+      from: "16:00",
+      to: "17:00",
+    });
+    await app.expectNoEvent("Team sync", thursday);
 
     // The changed occurrence still refers to Thursday's occurrence, now at 15:00
-    const stored = await caldav.findEvents("Team sync");
-    expect(stored).toHaveLength(1);
-    const { exceptions } = splitEvent(stored[0]);
-    expect(exceptions).toHaveLength(1);
-    expect(exceptions[0]).toContain(
-      `RECURRENCE-ID;TZID=Europe/Berlin:${icalDate(thursday)}T150000`,
-    );
+    await server.expectEvent("Team sync", {
+      exceptions: [{ occurrence: { date: thursday, time: "15:00" } }],
+    });
   });
 
   test('Move a series with a deleted occurrence to 3:00 PM in "entire series" — the deleted occurrence stays deleted', async ({
-    caldav,
-    calendar,
-    story,
+    server,
+    app,
   }) => {
     // Every day from Monday to Friday this week; Wednesday's occurrence was
     // deleted
     const monday = thisWeek("monday");
     const wednesday = thisWeek("wednesday");
-    await caldav.putEvent(
-      vevent({
-        summary: "Team sync",
-        date: monday,
-        from: "14:00",
-        to: "15:00",
-        rrule: "FREQ=DAILY;COUNT=5",
-        deletedOccurrences: [wednesday],
-      }),
-    );
+    await server.addEvent({
+      summary: "Team sync",
+      date: monday,
+      from: "14:00",
+      to: "15:00",
+      rrule: "FREQ=DAILY;COUNT=5",
+      deletedOccurrences: [wednesday],
+    });
 
-    const popover = await story.step(
-      'Open Monday\'s "Team sync" — Wednesday has none; choose "Edit entire series" and change the start time to 3:00 PM',
-      async () => {
-        await calendar.goto("timeGridWeek", monday);
-        await expect(calendar.event("Team sync")).toHaveCount(4);
-        const popover = await calendar.openEvent("Team sync", monday);
-        await popover.startEditing("series");
-        await popover.setStartTime("15:00");
-        return popover;
-      },
-    );
+    // Wednesday has no "Team sync"
+    await app.openWeek(monday);
+    await app.expectEventCount("Team sync", 4);
+    const popover = await app.openEvent("Team sync", monday);
+    await popover.edit("series");
+    await popover.setStartTime("15:00");
 
-    await story.step(
-      'Click "Update" — "Team sync" moves to 3:00 PM; Wednesday stays free',
-      async () => {
-        await popover.updateButton.click();
-        await expect(calendar.event("Team sync", monday)).toHaveAccessibleName(
-          `Team sync, ${longDate(monday)} at 3:00 PM to 4:00 PM`,
-        );
-        await expect(calendar.event("Team sync", wednesday)).toHaveCount(0);
-        await expect(calendar.event("Team sync")).toHaveCount(4);
-      },
-    );
+    // Click "Update" — "Team sync" moves to 3:00 PM; Wednesday stays free
+    await popover.update();
+    await app.expectEvent("Team sync", monday, {
+      from: "15:00",
+      to: "16:00",
+    });
+    await app.expectNoEvent("Team sync", wednesday);
+    await app.expectEventCount("Team sync", 4);
 
-    const stored = await caldav.findEvents("Team sync");
-    expect(stored).toHaveLength(1);
-    expect(stored[0]).toContain(
-      `DTSTART;TZID=Europe/Berlin:${icalDate(monday)}T150000`,
-    );
-    expect(stored[0]).toContain(
-      `EXDATE;TZID=Europe/Berlin:${icalDate(wednesday)}T150000`,
-    );
+    await server.expectEvent("Team sync", {
+      date: monday,
+      from: "15:00",
+      timeZone: "Europe/Berlin",
+      deletedOccurrences: [{ date: wednesday, time: "15:00" }],
+    });
   });
 
   test('Move a series that ends on Friday to 3:00 PM in "entire series" — it still ends on Friday', async ({
-    caldav,
-    calendar,
-    story,
+    server,
+    app,
   }) => {
     // Every day from Monday to Friday this week, until the start of Friday's
     // occurrence, as Thunderbird and other clients write the end of a series
     const monday = thisWeek("monday");
     const friday = thisWeek("friday");
-    await caldav.putEvent(
-      vevent({
-        summary: "Team sync",
-        date: monday,
-        from: "14:00",
-        to: "15:00",
-        rrule: `FREQ=DAILY;UNTIL=${icalUtc(friday, "14:00")}`,
-      }),
-    );
+    await server.addEvent({
+      summary: "Team sync",
+      date: monday,
+      from: "14:00",
+      to: "15:00",
+      rrule: `FREQ=DAILY;UNTIL=${icalUtc(friday, "14:00")}`,
+    });
 
-    const popover = await story.step(
-      'Open Monday\'s "Team sync" — it repeats until Friday; choose "Edit entire series" and change the start time to 3:00 PM',
-      async () => {
-        await calendar.goto("timeGridWeek", monday);
-        await expect(calendar.event("Team sync")).toHaveCount(5);
-        const popover = await calendar.openEvent("Team sync", monday);
-        await popover.startEditing("series");
-        await popover.setStartTime("15:00");
-        return popover;
-      },
-    );
+    // "Team sync" repeats until Friday
+    await app.openWeek(monday);
+    await app.expectEventCount("Team sync", 5);
+    const popover = await app.openEvent("Team sync", monday);
+    await popover.edit("series");
+    await popover.setStartTime("15:00");
 
-    await story.step(
-      'Click "Update" — "Team sync" moves to 3:00 PM, Friday included',
-      async () => {
-        await popover.updateButton.click();
-        await expect(calendar.event("Team sync", monday)).toHaveAccessibleName(
-          `Team sync, ${longDate(monday)} at 3:00 PM to 4:00 PM`,
-        );
-        await expect(calendar.event("Team sync", friday)).toHaveAccessibleName(
-          `Team sync, ${longDate(friday)} at 3:00 PM to 4:00 PM`,
-        );
-        await expect(calendar.event("Team sync")).toHaveCount(5);
-      },
-    );
+    // Click "Update" — "Team sync" moves to 3:00 PM, Friday included
+    await popover.update();
+    await app.expectEvent("Team sync", monday, {
+      from: "15:00",
+      to: "16:00",
+    });
+    await app.expectEvent("Team sync", friday, {
+      from: "15:00",
+      to: "16:00",
+    });
+    await app.expectEventCount("Team sync", 5);
 
     // The end moves along with the start
-    const stored = await caldav.findEvents("Team sync");
-    expect(stored).toHaveLength(1);
-    expect(stored[0]).toContain(
-      `RRULE:FREQ=DAILY;UNTIL=${icalUtc(friday, "15:00")}`,
-    );
+    await server.expectEvent("Team sync", {
+      rrule: `FREQ=DAILY;UNTIL=${icalUtc(friday, "15:00")}`,
+    });
   });
 });

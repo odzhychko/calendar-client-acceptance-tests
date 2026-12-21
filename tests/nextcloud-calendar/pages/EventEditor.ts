@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import {
   type EditMode,
   editModeLabels,
@@ -53,9 +53,22 @@ export class EventEditor {
     });
   }
 
+  /**
+   * Open the "Edit" menu, unless it is open already. Retries: a click while the
+   * editor is still settling may not open it, and a second click closes it.
+   */
+  async openEditMenu(): Promise<void> {
+    await expect(async () => {
+      if (!(await this.editModeOptions.first().isVisible())) {
+        await this.editMenuButton.click();
+      }
+      await expect(this.editModeOptions.first()).toBeVisible({ timeout: 1000 });
+    }).toPass();
+  }
+
   /** Start editing a read-only recurring event in the given edit mode */
   async startEditing(mode: EditMode): Promise<void> {
-    await this.editMenuButton.click();
+    await this.openEditMenu();
     await this.editModeOptions
       .filter({ hasText: editModeLabels[mode] })
       .click();
