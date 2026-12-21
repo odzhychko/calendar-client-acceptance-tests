@@ -70,10 +70,10 @@ and what was reported.
 
 - **Leaving the editor other than with Back**: while editing, a mask covers the page, so the week
   arrows and other links cannot be clicked; check keyboard navigation and links from elsewhere.
-- **Other ways out of an edit** (`bugs/04`, `bugs/05`): the edit mode and "entire series" changes
-  stay behind when the editor is left without saving or discarding. Check more ways out: Back from
-  the full editor to the popover after "More details", the Duplicate shortcut, drag and drop after
-  Back.
+- **Other ways out of an edit** (`bugs/04`, `bugs/05`, both fixed on the branch): the edit mode and
+  "entire series" changes stayed behind when the editor was left without saving or discarding.
+  Check that more ways out clean up too: Back from the full editor to the popover after "More
+  details", the Duplicate shortcut, drag and drop after Back.
 
 ### Full editor
 
