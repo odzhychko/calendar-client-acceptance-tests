@@ -73,21 +73,20 @@ test.describe("01 Drag and resize in the grid", () => {
     );
 
     await story.step(
-      'Choose "Edit entire series", change the title to "Daily sync" and click "Update"',
+      'Choose "Edit entire series", change the title to "Daily sync" and click "Update" — the popover closes',
       async () => {
         await popover.editModeOptions
           .filter({ hasText: editModeLabels.series })
           .click();
         await popover.title.fill("Daily sync");
         await popover.updateButton.click();
-        await expect(popover.editMenuButton).toBeVisible();
+        await expect(popover.root).toBeHidden();
       },
     );
 
     await story.step(
-      'Close the popover — Monday, Thursday and Friday are "Daily sync"; the resized and the moved occurrence keep "Team sync"',
+      'Monday, Thursday and Friday are "Daily sync"; the resized and the moved occurrence keep "Team sync"',
       async () => {
-        await popover.close();
         await expect(calendar.event("Daily sync")).toHaveCount(3);
       },
     );

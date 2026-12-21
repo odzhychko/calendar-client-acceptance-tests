@@ -35,19 +35,26 @@ test.describe("04 This occurrence", () => {
     );
 
     await story.step(
-      'Set the location "Room 2" and click "Update"',
+      'Set the location "Room 2" and click "Update" — the popover closes',
       async () => {
         await popover.locationInput.fill("Room 2");
         await popover.updateButton.click();
-        await expect(popover.editMenuButton).toBeVisible();
-        await expect(popover.location).toContainText("Room 2");
+        await expect(popover.root).toBeHidden();
+      },
+    );
+
+    await story.step(
+      'Open Wednesday\'s "Team sync" again — it has the location "Room 2"',
+      async () => {
+        const again = await calendar.openEvent("Team sync", wednesday);
+        await expect(again.location).toContainText("Room 2");
+        await again.close();
       },
     );
 
     await story.step(
       'Open Thursday\'s "Team sync" — it has no location',
       async () => {
-        await popover.close();
         const thursday = await calendar.openEvent(
           "Team sync",
           thisWeek("thursday"),
@@ -97,18 +104,17 @@ test.describe("04 This occurrence", () => {
     );
 
     await story.step(
-      'Change the title to "Kick-off" and click "Update"',
+      'Change the title to "Kick-off" and click "Update" — the popover closes',
       async () => {
         await popover.title.fill("Kick-off");
         await popover.updateButton.click();
-        await expect(popover.editMenuButton).toBeVisible();
+        await expect(popover.root).toBeHidden();
       },
     );
 
     await story.step(
-      'Close the popover — Monday shows "Kick-off" at 2:00 PM, Tuesday to Friday "Team sync"',
+      'Monday shows "Kick-off" at 2:00 PM, Tuesday to Friday "Team sync"',
       async () => {
-        await popover.close();
         await expect(calendar.event("Kick-off")).toHaveAccessibleName(
           `Kick-off, ${longDate(monday)} at 2:00 PM to 3:00 PM`,
         );
@@ -213,18 +219,17 @@ test.describe("04 This occurrence", () => {
     );
 
     await story.step(
-      'Change the title to "Team sync with Anna" and click "Update"',
+      'Change the title to "Team sync with Anna" and click "Update" — the popover closes',
       async () => {
         await popover.title.fill("Team sync with Anna");
         await popover.updateButton.click();
-        await expect(popover.editMenuButton).toBeVisible();
+        await expect(popover.root).toBeHidden();
       },
     );
 
     await story.step(
-      'Close the popover — Wednesday shows "Team sync with Anna", still at 4:00 PM; the other days "Team sync"',
+      'Wednesday shows "Team sync with Anna", still at 4:00 PM; the other days "Team sync"',
       async () => {
-        await popover.close();
         await expect(
           calendar.event("Team sync with Anna"),
         ).toHaveAccessibleName(

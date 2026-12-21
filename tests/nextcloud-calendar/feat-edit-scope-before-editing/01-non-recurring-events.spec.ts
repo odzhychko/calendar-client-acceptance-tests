@@ -81,16 +81,15 @@ test.describe("01 Non-recurring events", () => {
       await expect(popover.title).toBeEditable();
     });
 
-    await story.step('Change the title and click "Update"', async () => {
-      await popover.title.fill("Dentist appointment");
-      await popover.updateButton.click();
-      await expect(popover.editButton).toBeVisible();
-    });
-
-    await story.step("The grid shows the new title", async () => {
-      await popover.close();
-      await expect(calendar.event("Dentist appointment")).toBeVisible();
-    });
+    await story.step(
+      'Change the title and click "Update" — the popover closes; the grid shows the new title',
+      async () => {
+        await popover.title.fill("Dentist appointment");
+        await popover.updateButton.click();
+        await expect(popover.root).toBeHidden();
+        await expect(calendar.event("Dentist appointment")).toBeVisible();
+      },
+    );
 
     expect(await caldav.getEvent(uid)).toContain("SUMMARY:Dentist appointment");
   });
@@ -129,15 +128,18 @@ test.describe("01 Non-recurring events", () => {
       await expect(popover.calendarPicker).toHaveAccessibleName("Work");
     });
 
-    await story.step('Click "Update" — the event is in "Work"', async () => {
-      await popover.updateButton.click();
-      await expect(popover.editButton).toBeVisible();
-      await expect(popover.calendarPicker).toHaveAccessibleName("Work");
-    });
+    await story.step(
+      'Click "Update" — the popover closes; the grid shows the event once',
+      async () => {
+        await popover.updateButton.click();
+        await expect(popover.root).toBeHidden();
+        await expect(calendar.event("Dentist")).toHaveCount(1);
+      },
+    );
 
-    await story.step("The grid shows the event once", async () => {
-      await popover.close();
-      await expect(calendar.event("Dentist")).toHaveCount(1);
+    await story.step('Open "Dentist" again — it is in "Work"', async () => {
+      const again = await calendar.openEvent("Dentist");
+      await expect(again.calendarPicker).toHaveAccessibleName("Work");
     });
 
     expect(await caldav.findEvents("Dentist", "personal")).toHaveLength(0);

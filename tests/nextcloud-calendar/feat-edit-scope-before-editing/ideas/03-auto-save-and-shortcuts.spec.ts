@@ -46,10 +46,10 @@ test.describe("03 Auto-save and shortcuts", () => {
     );
 
     await story.step(
-      'Click "Update" — Wednesday shows "Team sync (remote)"',
+      'Click "Update" — the popover closes; Wednesday shows "Team sync (remote)"',
       async () => {
         await popover.updateButton.click();
-        await expect(popover.editMenuButton).toBeVisible();
+        await expect(popover.root).toBeHidden();
         await expect(
           calendar.event("Team sync (remote)", wednesday),
         ).toBeVisible();
@@ -168,7 +168,7 @@ test.describe("03 Auto-save and shortcuts", () => {
     );
   });
 
-  test('"This occurrence": change the title, click "Update", then close the popover — no "Discard changes?"', async ({
+  test('"This occurrence": change the title and click "Update" — the popover closes without asking "Discard changes?"', async ({
     caldav,
     calendar,
     story,
@@ -197,22 +197,14 @@ test.describe("03 Auto-save and shortcuts", () => {
     );
 
     await story.step(
-      'Click "Update" — the popover shows "Team sync (Wednesday)" again, with "Edit"',
+      'Click "Update" — the popover closes without asking "Discard changes?"; Wednesday shows "Team sync (Wednesday)"',
       async () => {
         await popover.updateButton.click();
-        await expect(popover.editMenuButton).toBeVisible();
+        await expect(popover.root).toBeHidden();
+        await expect(popover.discardChangesDialog).toBeHidden();
         await expect(
           calendar.event("Team sync (Wednesday)", wednesday),
         ).toBeVisible();
-      },
-    );
-
-    await story.step(
-      'Click "Close" — the popover closes without asking "Discard changes?"',
-      async () => {
-        await popover.closeButton.click();
-        await expect(popover.root).toBeHidden();
-        await expect(popover.discardChangesDialog).toBeHidden();
       },
     );
 
@@ -223,7 +215,7 @@ test.describe("03 Auto-save and shortcuts", () => {
     expect(exceptions[0]).toContain("SUMMARY:Team sync (Wednesday)");
   });
 
-  test('"Entire series": change the title, click "Update", then close the popover — no "Discard changes?"', async ({
+  test('"Entire series": change the title and click "Update" — the popover closes without asking "Discard changes?"', async ({
     caldav,
     calendar,
     story,
@@ -252,20 +244,12 @@ test.describe("03 Auto-save and shortcuts", () => {
     );
 
     await story.step(
-      'Click "Update" — the popover shows Wednesday\'s "Daily sync" again, with "Edit"; every day is "Daily sync"',
+      'Click "Update" — the popover closes without asking "Discard changes?"; every day is "Daily sync"',
       async () => {
         await popover.updateButton.click();
-        await expect(popover.editMenuButton).toBeVisible();
-        await expect(calendar.event("Daily sync")).toHaveCount(5);
-      },
-    );
-
-    await story.step(
-      'Click "Close" — the popover closes without asking "Discard changes?"',
-      async () => {
-        await popover.closeButton.click();
         await expect(popover.root).toBeHidden();
         await expect(popover.discardChangesDialog).toBeHidden();
+        await expect(calendar.event("Daily sync")).toHaveCount(5);
       },
     );
 

@@ -22,8 +22,8 @@ test.describe("06 General", () => {
       }),
     );
 
-    const popover = await story.step(
-      'Open Wednesday\'s "Office day", choose "Edit this occurrence", change the title to "Remote day" and click "Update"',
+    await story.step(
+      'Open Wednesday\'s "Office day", choose "Edit this occurrence", change the title to "Remote day" and click "Update" — the popover closes',
       async () => {
         await calendar.goto("timeGridWeek", wednesday);
         const popover = await calendar.openEvent("Office day", wednesday);
@@ -31,15 +31,13 @@ test.describe("06 General", () => {
         await expect(popover.editModeHint).toHaveText(editModeHints.occurrence);
         await popover.title.fill("Remote day");
         await popover.updateButton.click();
-        await expect(popover.editMenuButton).toBeVisible();
-        return popover;
+        await expect(popover.root).toBeHidden();
       },
     );
 
     await story.step(
-      'Close the popover — Wednesday is "Remote day", the other days "Office day"',
+      'Wednesday is "Remote day", the other days "Office day"',
       async () => {
-        await popover.close();
         await expect(calendar.event("Remote day", wednesday)).toBeVisible();
         await expect(calendar.event("Office day")).toHaveCount(4);
       },
@@ -72,8 +70,8 @@ test.describe("06 General", () => {
       }),
     );
 
-    const popover = await story.step(
-      'Open Wednesday\'s "Office day", choose "Edit entire series", change the title to "Remote day" and click "Update"',
+    await story.step(
+      'Open Wednesday\'s "Office day", choose "Edit entire series", change the title to "Remote day" and click "Update" — the popover closes',
       async () => {
         await calendar.goto("timeGridWeek", wednesday);
         const popover = await calendar.openEvent("Office day", wednesday);
@@ -81,19 +79,14 @@ test.describe("06 General", () => {
         await expect(popover.editModeHint).toHaveText(editModeHints.series);
         await popover.title.fill("Remote day");
         await popover.updateButton.click();
-        await expect(popover.editMenuButton).toBeVisible();
-        return popover;
+        await expect(popover.root).toBeHidden();
       },
     );
 
-    await story.step(
-      'Close the popover — every day is "Remote day"',
-      async () => {
-        await popover.close();
-        await expect(calendar.event("Remote day")).toHaveCount(5);
-        await expect(calendar.event("Office day")).toHaveCount(0);
-      },
-    );
+    await story.step('Every day is "Remote day"', async () => {
+      await expect(calendar.event("Remote day")).toHaveCount(5);
+      await expect(calendar.event("Office day")).toHaveCount(0);
+    });
 
     expect(await caldav.findEvents("Office day")).toHaveLength(0);
     const stored = await caldav.findEvents("Remote day");

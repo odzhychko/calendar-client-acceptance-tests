@@ -106,10 +106,11 @@ test.describe("01 Entire series", () => {
     );
 
     await story.step(
-      'Click "Update" — saved without asking; Saturday has a "Team sync" too, and Wednesday\'s "Team sync (moved)" stays',
+      'Click "Update" — saved without asking, the popover closes; Saturday has a "Team sync" too, and Wednesday\'s "Team sync (moved)" stays',
       async () => {
         await popover.updateButton.click();
-        await expect(popover.editMenuButton).toBeVisible();
+        // A question would keep the popover open
+        await expect(popover.root).toBeHidden();
         await expect(popover.removeModifiedOccurrencesDialog).toBeHidden();
         await expect(
           calendar.event("Team sync", thisWeek("saturday")),
@@ -280,26 +281,25 @@ test.describe("01 Entire series", () => {
       "personal",
     );
 
-    const popover = await story.step(
-      'Open Wednesday\'s "Team sync (moved)", choose "Edit entire series", choose the calendar "Work" and click "Update"',
+    await story.step(
+      'Open Wednesday\'s "Team sync (moved)", choose "Edit entire series", choose the calendar "Work" and click "Update" — the popover closes; "Team sync" four times, "Team sync (moved)" once',
       async () => {
         await calendar.goto("timeGridWeek", wednesday);
         const popover = await calendar.openEvent("Team sync (moved)");
         await popover.startEditing("series");
         await popover.chooseCalendar("Work");
         await popover.updateButton.click();
-        await expect(popover.editMenuButton).toBeVisible();
-        await expect(popover.calendarPicker).toHaveAccessibleName("Work");
-        return popover;
+        await expect(popover.root).toBeHidden();
+        await expect(calendar.event("Team sync")).toHaveCount(4);
+        await expect(calendar.event("Team sync (moved)")).toHaveCount(1);
       },
     );
 
     await story.step(
-      'Close the popover — "Team sync" four times, "Team sync (moved)" once',
+      'Open "Team sync (moved)" again — it is in "Work"',
       async () => {
-        await popover.close();
-        await expect(calendar.event("Team sync")).toHaveCount(4);
-        await expect(calendar.event("Team sync (moved)")).toHaveCount(1);
+        const again = await calendar.openEvent("Team sync (moved)");
+        await expect(again.calendarPicker).toHaveAccessibleName("Work");
       },
     );
 
@@ -365,11 +365,10 @@ test.describe("01 Entire series", () => {
     );
 
     await story.step(
-      'Click "Update" and close the popover — Tuesday to Friday are "Daily sync"; Monday stays deleted',
+      'Click "Update" — the popover closes; Tuesday to Friday are "Daily sync"; Monday stays deleted',
       async () => {
         await popover.updateButton.click();
-        await expect(popover.editMenuButton).toBeVisible();
-        await popover.close();
+        await expect(popover.root).toBeHidden();
         await expect(calendar.event("Daily sync")).toHaveCount(4);
         await expect(calendar.event("Team sync")).toHaveCount(0);
         await expect(calendar.event("Daily sync", monday)).toHaveCount(0);

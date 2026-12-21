@@ -140,8 +140,8 @@ and what was reported.
   deleting the first remaining one after the first was deleted: `ideas/02`.
 - [#6201], [#5602]: after deleting the first occurrence, the next one counts as the first ("this
   and future" is not offered there), and renaming the series from it works: `ideas/01`.
-- [#8667]: no "Discard changes?" when closing the popover after saving, in each mode: `ideas/03`
-  (after "this and future" the popover closes by itself).
+- [#8667]: no "Discard changes?" when the popover closes after saving, in each mode: `ideas/03`
+  (the popover closes by itself after "Update").
 - [#3355], [#6873], [#7771]: updating, deleting and moving the entire series: 03-01, 03-05, 06-04.
 - [#3283], [#5110]: "this and future" on a series with a count: 05-01; with a deleted occurrence
   `bugs/03`.

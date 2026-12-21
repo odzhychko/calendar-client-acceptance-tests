@@ -1,5 +1,6 @@
 import { thisWeek } from "../../../support/dates.ts";
 import { splitEvent, vevent } from "../../../support/ical.ts";
+import { knownBug } from "../../../support/known-bug.ts";
 import { expect, test } from "../../fixtures.ts";
 import { editModeHints } from "../../pages/EventPopover.ts";
 
@@ -21,61 +22,69 @@ import { editModeHints } from "../../pages/EventPopover.ts";
 //
 // New in the PR: the edit mode and the check in beginEdit are new.
 //
-// Fixed on the branch by 8fd58df ("allow editing an occurrence again after
-// leaving its editor"): getCalendarObjectInstanceByObjectIdAndRecurrenceId
-// returns early only while no mode is chosen, so the occurrence is loaded
-// anew. That fix caused bugs/07.
+// 8fd58df ("allow editing an occurrence again after leaving its editor")
+// fixed it: getCalendarObjectInstanceByObjectIdAndRecurrenceId returned early
+// only while no mode was chosen. That caused bugs/07, so e89a954 ("fixup!
+// feat(editor): choose the recurrence edit mode before editing") restored the
+// early return and instead resets the store in beforeRouteLeave after saving.
+// That guard is in the mixin too, so it does not run on Back either, and the
+// bug is back.
 
 test.describe("04 Edit mode kept after Back", () => {
-  test('Choose "Edit this occurrence", press Back, open the same occurrence again — choosing a mode starts editing', async ({
-    caldav,
-    calendar,
-    story,
-  }) => {
-    // Every day from Monday to Friday this week
-    const wednesday = thisWeek("wednesday");
-    await caldav.putEvent(
-      vevent({
-        summary: "Team sync",
-        date: thisWeek("monday"),
-        from: "14:00",
-        to: "15:00",
-        rrule: "FREQ=DAILY;COUNT=5",
-      }),
-    );
+  test(
+    'Choose "Edit this occurrence", press Back, open the same occurrence again — choosing a mode starts editing',
+    knownBug(
+      "branch",
+      "After leaving the editor with Back, the chosen edit mode stays, so the same occurrence cannot be edited again",
+    ),
+    async ({ caldav, calendar, story }) => {
+      // Every day from Monday to Friday this week
+      const wednesday = thisWeek("wednesday");
+      await caldav.putEvent(
+        vevent({
+          summary: "Team sync",
+          date: thisWeek("monday"),
+          from: "14:00",
+          to: "15:00",
+          rrule: "FREQ=DAILY;COUNT=5",
+        }),
+      );
 
-    const popover = await story.step(
-      'Open Wednesday\'s "Team sync" and choose "Edit this occurrence" — the popover is editing',
-      async () => {
-        await calendar.goto("timeGridWeek", wednesday);
-        const popover = await calendar.openEvent("Team sync", wednesday);
-        await popover.startEditing("occurrence");
-        await expect(popover.editModeHint).toHaveText(editModeHints.occurrence);
-        return popover;
-      },
-    );
+      const popover = await story.step(
+        'Open Wednesday\'s "Team sync" and choose "Edit this occurrence" — the popover is editing',
+        async () => {
+          await calendar.goto("timeGridWeek", wednesday);
+          const popover = await calendar.openEvent("Team sync", wednesday);
+          await popover.startEditing("occurrence");
+          await expect(popover.editModeHint).toHaveText(
+            editModeHints.occurrence,
+          );
+          return popover;
+        },
+      );
 
-    await story.step(
-      "Press the browser's Back button without changing anything — the popover closes",
-      async () => {
-        await calendar.back();
-        await expect(popover.root).toBeHidden();
-      },
-    );
+      await story.step(
+        "Press the browser's Back button without changing anything — the popover closes",
+        async () => {
+          await calendar.back();
+          await expect(popover.root).toBeHidden();
+        },
+      );
 
-    await story.step(
-      'Open Wednesday\'s "Team sync" again and choose "Edit this occurrence" — the popover is editing again',
-      async () => {
-        const again = await calendar.openEvent("Team sync", wednesday);
-        await again.chooseEditMode("occurrence");
-        await expect(again.editModeHint).toHaveText(editModeHints.occurrence);
-        await expect(again.updateButton).toBeVisible();
-      },
-    );
+      await story.step(
+        'Open Wednesday\'s "Team sync" again and choose "Edit this occurrence" — the popover is editing again',
+        async () => {
+          const again = await calendar.openEvent("Team sync", wednesday);
+          await again.chooseEditMode("occurrence");
+          await expect(again.editModeHint).toHaveText(editModeHints.occurrence);
+          await expect(again.updateButton).toBeVisible();
+        },
+      );
 
-    // Nothing was changed, so nothing was stored
-    const stored = await caldav.findEvents("Team sync");
-    expect(stored).toHaveLength(1);
-    expect(splitEvent(stored[0]).exceptions).toHaveLength(0);
-  });
+      // Nothing was changed, so nothing was stored
+      const stored = await caldav.findEvents("Team sync");
+      expect(stored).toHaveLength(1);
+      expect(splitEvent(stored[0]).exceptions).toHaveLength(0);
+    },
+  );
 });

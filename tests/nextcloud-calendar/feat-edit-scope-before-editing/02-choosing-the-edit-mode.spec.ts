@@ -209,18 +209,17 @@ test.describe("02 Choosing the edit mode", () => {
     );
 
     await story.step(
-      'Click "Update" — it saves right away, no scope menu appears',
+      'Click "Update" — it saves right away and the popover closes, no scope menu appears',
       async () => {
         await popover.updateButton.click();
-        await expect(popover.editMenuButton).toBeVisible();
+        await expect(popover.root).toBeHidden();
         await expect(page.getByRole("menu")).toHaveCount(0);
       },
     );
 
     await story.step(
-      'Close the popover — Wednesday shows "Team sync with Anna", the other days "Team sync"',
+      'Wednesday shows "Team sync with Anna", the other days "Team sync"',
       async () => {
-        await popover.close();
         await expect(
           calendar.event("Team sync with Anna", wednesday),
         ).toBeVisible();

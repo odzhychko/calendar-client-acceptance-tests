@@ -84,12 +84,10 @@ test.describe("05 Series change left after Duplicate", () => {
     );
 
     await story.step(
-      'Click "Update" — only Thursday changes; every day is still called "Team sync"',
+      'Click "Update" — the popover closes; only Thursday changes; every day is still called "Team sync"',
       async () => {
         await thursdayPopover.updateButton.click();
-        // Thursday is now a changed occurrence, which offers two modes
-        await expect(thursdayPopover.editMenuButton).toBeVisible();
-        await thursdayPopover.close();
+        await expect(thursdayPopover.root).toBeHidden();
         await expect(calendar.event("Team sync (renamed)")).toHaveCount(0);
         await expect(calendar.event("Team sync")).toHaveCount(5);
         await expect(
